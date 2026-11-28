@@ -4,7 +4,7 @@
     android:id="@+id/diagnoseLayout"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/background">
+    android:background="@drawable/bg_zenvest_sky">
 
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/toolbar"
@@ -107,6 +107,26 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="@dimen/space_xs"
                         android:textAppearance="@style/TextAppearance.iFixPro.Body" />
+
+                    <TextView
+                        android:id="@+id/tvDamageMapLabel"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_sm"
+                        android:text="Ảnh / Sơ đồ trầy xước lúc tiếp nhận"
+                        android:textAppearance="@style/TextAppearance.iFixPro.Label"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
+
+                    <ImageView
+                        android:id="@+id/imgDamageMapPreview"
+                        android:layout_width="match_parent"
+                        android:layout_height="180dp"
+                        android:layout_marginTop="@dimen/space_xs"
+                        android:background="#F8FAFC"
+                        android:contentDescription="Sơ đồ trầy xước thiết bị"
+                        android:scaleType="fitCenter"
+                        android:visibility="gone" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
@@ -154,6 +174,14 @@
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
                     android:padding="@dimen/space_lg">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnAiSuggest"
+                        style="@style/Widget.iFixPro.Button.Secondary"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="@dimen/space_md"
+                        android:text="AI Gợi ý chẩn đoán &amp; báo giá" />
 
                     <com.google.android.material.textfield.TextInputLayout
                         android:id="@+id/tilTechnicianNote"

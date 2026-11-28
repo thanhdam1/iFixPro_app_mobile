@@ -11,27 +11,60 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Toast;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.PickVisualMediaRequest;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
+import androidx.recyclerview.widget.LinearLayoutManager;
 import java.text.SimpleDateFormat;
+import java.util.Collections;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
-import vhu.edu.vn.data.repository.InvoiceRepository;
+import vhu.edu.vn.data.local.entity.InventoryPartEntity;
+import vhu.edu.vn.data.repository.InventoryRepository;
 import vhu.edu.vn.data.repository.RepairTicketRepository;
 import vhu.edu.vn.databinding.FragmentCustomerHomeBinding;
+import vhu.edu.vn.ui.adapter.TicketAdapter;
 import vhu.edu.vn.ui.receptionist.PrintInvoiceActivity;
+import vhu.edu.vn.ui.technician.QRScannerActivity;
+import vhu.edu.vn.utils.AiDiagnosisHelper;
 import vhu.edu.vn.utils.Constants;
 import vhu.edu.vn.utils.QRCodeUtils;
 import vhu.edu.vn.utils.SessionManager;
+import vhu.edu.vn.utils.UiFormatters;
+import vhu.edu.vn.utils.VietQRUtils;
 
 public class CustomerHomeFragment extends Fragment {
     private FragmentCustomerHomeBinding binding;
     private RepairTicketRepository repository;
-    private InvoiceRepository invoiceRepository;
     private SessionManager sessionManager;
+    private List<InventoryPartEntity> cachedInventoryParts = Collections.emptyList();
     private int currentTicketId = 0;
     private String currentTicketCode = "";
+    private double currentTicketAmount = 0.0;
+    private String selectedEvidencePhotoUri = null;
+
+    private final ActivityResultLauncher<PickVisualMediaRequest> pickEvidencePhotoLauncher =
+            registerForActivityResult(new ActivityResultContracts.PickVisualMedia(), uri -> {
+                if (uri == null || binding == null || !isAdded()) return;
+                try {
+                    requireContext().getContentResolver().takePersistableUriPermission(
+                            uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                } catch (Exception ignored) {
+                }
+                selectedEvidencePhotoUri = uri.toString();
+                if (currentTicketId > 0) {
+                    saveEvidencePhotoForTicket(currentTicketId, selectedEvidencePhotoUri);
+                } else {
+                    binding.btnSelectPhoto.setText("Đã chọn 1 ảnh");
+                    binding.imgSelectedPhotoPreview.setImageURI(uri);
+                    binding.imgSelectedPhotoPreview.setVisibility(View.VISIBLE);
+                    Toast.makeText(requireContext(), "Đã chọn ảnh hiện trạng thiết bị", Toast.LENGTH_SHORT).show();
+                }
+            });
 
     @Nullable
     @Override
@@ -50,13 +83,91 @@ public class CustomerHomeFragment extends Fragment {
 
         sessionManager = new SessionManager(requireContext());
         repository = new RepairTicketRepository(requireContext());
-        invoiceRepository = new InvoiceRepository(requireContext());
 
         if (sessionManager.isLoggedIn() && sessionManager.getFullName() != null) {
             binding.edtCustomerName.setText(sessionManager.getFullName());
+        } else if (!sessionManager.isLoggedIn() && UiFormatters.isDebugBuild(requireContext())) {
+            binding.edtCustomerName.setText("Lê Trần Tuấn Minh");
+            binding.edtCustomerPhone.setText("0988776655");
+            binding.edtDeviceName.setText("Dell Latitude");
+            binding.edtImeiSerial.setText("C02X9082JG5H");
+            binding.edtFaultNote.setText("Lỗi CPU");
         }
 
+        setupMyTicketsList();
+        setupQuickEstimator();
         setupClickListeners();
+    }
+
+    private void setupQuickEstimator() {
+        new InventoryRepository(requireContext()).getAllParts().observe(getViewLifecycleOwner(), parts -> {
+            cachedInventoryParts = parts != null ? parts : Collections.emptyList();
+            updateQuickEstimate();
+        });
+        android.text.TextWatcher watcher = new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                updateQuickEstimate();
+            }
+            @Override public void afterTextChanged(android.text.Editable s) { }
+        };
+        binding.edtFaultNote.addTextChangedListener(watcher);
+        binding.edtDeviceName.addTextChangedListener(watcher);
+        updateQuickEstimate();
+    }
+
+    private void updateQuickEstimate() {
+        if (binding == null) return;
+        String fault = textOf(binding.edtFaultNote);
+        if (fault.length() < 3) {
+            binding.cardQuickEstimate.setVisibility(View.GONE);
+            return;
+        }
+        String device = textOf(binding.edtDeviceName);
+        AiDiagnosisHelper.SuggestionResult suggestion = AiDiagnosisHelper.offlineSmartSuggest(
+                Constants.DEVICE_TYPE_PHONE, device, fault, cachedInventoryParts);
+
+        double partTotal = 0.0;
+        StringBuilder partNote = new StringBuilder();
+        for (InventoryPartEntity part : suggestion.suggestedParts) {
+            partTotal += part.getSellingPrice();
+            if (partNote.length() > 0) partNote.append(", ");
+            partNote.append(part.getPartName());
+        }
+        double estMin = suggestion.suggestedLaborFee + partTotal;
+        double estMax = estMin + 150000.0;
+
+        String costText = "Chi phí dự kiến: " + UiFormatters.formatCurrency(estMin)
+                + " – " + UiFormatters.formatCurrency(estMax);
+        if (partNote.length() > 0) {
+            costText += " (" + partNote + ")";
+        }
+        binding.tvQuickEstimateCost.setText(costText);
+        binding.tvQuickEstimateEta.setText("Thời gian xử lý dự kiến: 30 – 90 phút · Kiểm tra miễn phí");
+        binding.cardQuickEstimate.setVisibility(View.VISIBLE);
+    }
+
+    private void setupMyTicketsList() {
+        if (!sessionManager.isLoggedIn() || sessionManager.getUserId() <= 0) {
+            return;
+        }
+        TicketAdapter adapter = new TicketAdapter();
+        adapter.setShowCustomerInfo(false);
+        adapter.setOnTicketClickListener(item -> {
+            if (item == null || item.ticket == null) return;
+            Intent intent = new Intent(requireContext(), TicketTimelineActivity.class);
+            intent.putExtra("ticket_id", item.ticket.getId());
+            startActivity(intent);
+        });
+        binding.rvCustomerTickets.setLayoutManager(new LinearLayoutManager(requireContext()));
+        binding.rvCustomerTickets.setAdapter(adapter);
+
+        repository.getTicketsByCustomer(sessionManager.getUserId()).observe(getViewLifecycleOwner(), tickets -> {
+            if (binding == null) return;
+            boolean hasTickets = tickets != null && !tickets.isEmpty();
+            binding.cardCustomerTickets.setVisibility(hasTickets ? View.VISIBLE : View.GONE);
+            adapter.submitList(tickets);
+        });
     }
 
     private void setupClickListeners() {
@@ -65,20 +176,26 @@ public class CustomerHomeFragment extends Fragment {
             if (!input.isEmpty()) {
                 searchAndLoadTicketByCode(input);
             } else {
-                Toast.makeText(requireContext(), "Vui lòng nhập mã phiếu QR (VD: FIX-261123-2344)", Toast.LENGTH_SHORT).show();
+                Toast.makeText(requireContext(), "Vui lòng nhập mã phiếu QR hoặc số điện thoại", Toast.LENGTH_SHORT).show();
             }
+        });
+        binding.edtTopSearchCode.setOnEditorActionListener((v, actionId, event) -> {
+            if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH) {
+                binding.btnTopSearchGo.performClick();
+                return true;
+            }
+            return false;
         });
 
         binding.btnTopScanQr.setOnClickListener(v -> {
-            Intent intent = new Intent(requireContext(), vhu.edu.vn.ui.technician.QRScannerActivity.class);
+            Intent intent = new Intent(requireContext(), QRScannerActivity.class);
+            intent.putExtra(QRScannerActivity.EXTRA_SCAN_MODE, QRScannerActivity.SCAN_MODE_CUSTOMER_LOOKUP);
             startActivity(intent);
         });
 
         binding.btnSubmitQrTicket.setOnClickListener(v -> submitIntakeForm());
 
-        binding.btnSelectPhoto.setOnClickListener(v ->
-            Toast.makeText(requireContext(), "Đã sẵn sàng chọn ảnh hiện trạng", Toast.LENGTH_SHORT).show()
-        );
+        binding.btnSelectPhoto.setOnClickListener(v -> launchPhotoPicker());
 
         binding.btnCopyCode.setOnClickListener(v -> {
             if (!currentTicketCode.isEmpty()) {
@@ -129,7 +246,7 @@ public class CustomerHomeFragment extends Fragment {
                 repository.approveTicketAndDeductStock(currentTicketId, new RepairTicketRepository.ActionCallback() {
                     @Override
                     public void onSuccess() {
-                        Toast.makeText(requireContext(), "✅ Đã duyệt báo giá! Kỹ thuật viên sẽ tiến hành sửa ngay.", Toast.LENGTH_LONG).show();
+                        Toast.makeText(requireContext(), "Đã duyệt báo giá! Kỹ thuật viên sẽ tiến hành sửa ngay.", Toast.LENGTH_LONG).show();
                         binding.cardQuoteApprovalBox.setVisibility(View.GONE);
                     }
 
@@ -146,7 +263,7 @@ public class CustomerHomeFragment extends Fragment {
                 repository.cancelTicketAndRestock(currentTicketId, Constants.TICKET_REJECTED, new RepairTicketRepository.ActionCallback() {
                     @Override
                     public void onSuccess() {
-                        Toast.makeText(requireContext(), "❌ Đã từ chối báo giá. Lễ tân sẽ liên hệ bàn giao lại máy.", Toast.LENGTH_LONG).show();
+                        Toast.makeText(requireContext(), "Đã từ chối báo giá. Lễ tân sẽ liên hệ bàn giao lại máy.", Toast.LENGTH_LONG).show();
                         binding.cardQuoteApprovalBox.setVisibility(View.GONE);
                     }
 
@@ -176,45 +293,78 @@ public class CustomerHomeFragment extends Fragment {
 
         binding.btnPrintPaymentInvoice.setOnClickListener(v -> {
             if (currentTicketId > 0) {
-                invoiceRepository.issueCashInvoiceAtCounter(currentTicketId, sessionManager.getUserId(), new InvoiceRepository.InvoiceCreateCallback() {
-                    @Override
-                    public void onSuccess(String invoiceCode) {
-                        Toast.makeText(requireContext(), "Đã tạo biên nhận thu tiền mặt: " + invoiceCode, Toast.LENGTH_SHORT).show();
-                        Intent intent = new Intent(requireContext(), PrintInvoiceActivity.class);
-                        intent.putExtra("ticket_id", currentTicketId);
-                        startActivity(intent);
-                    }
-
-                    @Override
-                    public void onError(String message) {
-                        Intent intent = new Intent(requireContext(), PrintInvoiceActivity.class);
-                        intent.putExtra("ticket_id", currentTicketId);
-                        startActivity(intent);
-                    }
-                });
+                Intent intent = new Intent(requireContext(), PrintInvoiceActivity.class);
+                intent.putExtra("ticket_id", currentTicketId);
+                startActivity(intent);
             } else {
-                Toast.makeText(requireContext(), "Chưa có phiếu để in biên nhận thanh toán", Toast.LENGTH_SHORT).show();
+                Toast.makeText(requireContext(), "Chưa có phiếu để xem biên nhận thanh toán", Toast.LENGTH_SHORT).show();
             }
         });
 
-        binding.btnAddEvidencePhoto.setOnClickListener(v -> {
-            if (currentTicketId > 0) {
-                repository.updateDeviceEvidencePhotos(currentTicketId, "evidence_sample.jpg", new RepairTicketRepository.ActionCallback() {
-                    @Override
-                    public void onSuccess() {
-                        binding.tvEvidencePhotoTitle.setText("📷 Hình Ảnh Minh Chứng Lúc Tiếp Nhận (1 ảnh)");
-                        Toast.makeText(requireContext(), "Đã cập nhật ảnh minh chứng tiếp nhận", Toast.LENGTH_SHORT).show();
-                    }
+        binding.btnAddEvidencePhoto.setOnClickListener(v -> launchPhotoPicker());
 
-                    @Override
-                    public void onError(String message) {
-                        Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show();
-                    }
-                });
-            } else {
-                Toast.makeText(requireContext(), "Hình ảnh minh chứng lúc tiếp nhận: 0 ảnh", Toast.LENGTH_SHORT).show();
+        binding.btnCallHotline.setOnClickListener(v -> {
+            Intent dialIntent = new Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:02838604999"));
+            startActivity(dialIntent);
+        });
+
+        binding.btnOpenMaps.setOnClickListener(v -> {
+            android.net.Uri mapUri = android.net.Uri.parse("geo:0,0?q=" + android.net.Uri.encode("615 Âu Cơ, Phường Phú Trung, Tân Phú, TP.HCM"));
+            Intent mapIntent = new Intent(Intent.ACTION_VIEW, mapUri);
+            try {
+                startActivity(mapIntent);
+            } catch (Exception e) {
+                Toast.makeText(requireContext(), "615 Âu Cơ, P. Phú Trung, Q. Tân Phú, TP.HCM", Toast.LENGTH_LONG).show();
             }
         });
+    }
+
+    private void launchPhotoPicker() {
+        pickEvidencePhotoLauncher.launch(new PickVisualMediaRequest.Builder()
+                .setMediaType(ActivityResultContracts.PickVisualMedia.ImageOnly.INSTANCE)
+                .build());
+    }
+
+    private void saveEvidencePhotoForTicket(int ticketId, String imageUri) {
+        repository.updateDeviceEvidencePhotos(ticketId, imageUri, new RepairTicketRepository.ActionCallback() {
+            @Override
+            public void onSuccess() {
+                if (binding == null || !isAdded()) return;
+                displayEvidencePhoto(imageUri);
+                Toast.makeText(requireContext(), "Đã cập nhật ảnh minh chứng tiếp nhận", Toast.LENGTH_SHORT).show();
+            }
+
+            @Override
+            public void onError(String message) {
+                if (!isAdded()) return;
+                Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
+    private void displayEvidencePhoto(String imageUri) {
+        if (binding == null) return;
+        if (imageUri == null || imageUri.trim().isEmpty()) {
+            binding.cardResultEvidencePhoto.setVisibility(View.GONE);
+            binding.imgEvidencePhotoPreview.setVisibility(View.GONE);
+            binding.layoutEvidencePlaceholder.setVisibility(View.VISIBLE);
+            binding.tvEvidencePhotoTitle.setText("Hình Ảnh Minh Chứng Lúc Tiếp Nhận (0 ảnh)");
+            return;
+        }
+        try {
+            java.io.File localFile = new java.io.File(imageUri.trim());
+            android.net.Uri parsed = localFile.exists()
+                    ? android.net.Uri.fromFile(localFile)
+                    : android.net.Uri.parse(imageUri.trim());
+            binding.imgResultEvidencePhoto.setImageURI(parsed);
+            binding.cardResultEvidencePhoto.setVisibility(View.VISIBLE);
+            binding.imgEvidencePhotoPreview.setImageURI(parsed);
+            binding.imgEvidencePhotoPreview.setVisibility(View.VISIBLE);
+            binding.layoutEvidencePlaceholder.setVisibility(View.GONE);
+            binding.tvEvidencePhotoTitle.setText("Hình Ảnh Minh Chứng Lúc Tiếp Nhận (1 ảnh)");
+        } catch (Exception ignored) {
+            binding.cardResultEvidencePhoto.setVisibility(View.GONE);
+        }
     }
 
     private void switchTrackingTab(int tabIndex) {
@@ -222,17 +372,40 @@ public class CustomerHomeFragment extends Fragment {
         binding.viewTabPayment.setVisibility(tabIndex == 2 ? View.VISIBLE : View.GONE);
         binding.viewTabWarranty.setVisibility(tabIndex == 3 ? View.VISIBLE : View.GONE);
 
-        binding.tabProgress.setBackgroundTintList(ColorStateList.valueOf(tabIndex == 1 ? 0xFF0284C7 : 0xFFFFFFFF));
-        binding.tabProgress.setTextColor(tabIndex == 1 ? 0xFFFFFFFF : 0xFF475569);
+        binding.tabProgress.setBackgroundTintList(ColorStateList.valueOf(tabIndex == 1 ? 0xFF658C26 : 0xFFFFFFFF));
+        binding.tabProgress.setTextColor(tabIndex == 1 ? 0xFFFFFFFF : 0xFF4B5246);
 
-        binding.tabPayment.setBackgroundTintList(ColorStateList.valueOf(tabIndex == 2 ? 0xFF0284C7 : 0xFFFFFFFF));
-        binding.tabPayment.setTextColor(tabIndex == 2 ? 0xFFFFFFFF : 0xFF475569);
+        binding.tabPayment.setBackgroundTintList(ColorStateList.valueOf(tabIndex == 2 ? 0xFF658C26 : 0xFFFFFFFF));
+        binding.tabPayment.setTextColor(tabIndex == 2 ? 0xFFFFFFFF : 0xFF4B5246);
 
-        binding.tabWarranty.setBackgroundTintList(ColorStateList.valueOf(tabIndex == 3 ? 0xFF0284C7 : 0xFFFFFFFF));
-        binding.tabWarranty.setTextColor(tabIndex == 3 ? 0xFFFFFFFF : 0xFF475569);
+        binding.tabWarranty.setBackgroundTintList(ColorStateList.valueOf(tabIndex == 3 ? 0xFF658C26 : 0xFFFFFFFF));
+        binding.tabWarranty.setTextColor(tabIndex == 3 ? 0xFFFFFFFF : 0xFF4B5246);
 
         if (tabIndex == 2 && !currentTicketCode.isEmpty()) {
             binding.tvCashStep1.setText("1. Quý khách xuất trình Mã phiếu QR #" + currentTicketCode + " cho nhân viên Lễ tân tại quầy.");
+            updateCustomerVietQr();
+        }
+    }
+
+    private void updateCustomerVietQr() {
+        if (binding == null) return;
+        if (currentTicketCode.isEmpty() || currentTicketAmount <= 0.0) {
+            binding.cardCustomerVietQr.setVisibility(View.GONE);
+            return;
+        }
+        long amountVnd = Math.round(currentTicketAmount);
+        Bitmap vietQr = VietQRUtils.generateVietQrBitmap(amountVnd, currentTicketCode, 420, 420);
+        if (vietQr != null) {
+            binding.imgCustomerVietQr.setImageBitmap(vietQr);
+            binding.tvCustomerVietQrDetails.setText(
+                    Constants.VIETQR_BANK_NAME + " · STK: " + Constants.VIETQR_ACCOUNT_NO
+                            + "\nChủ TK: " + Constants.VIETQR_ACCOUNT_NAME
+                            + "\nSố tiền: " + UiFormatters.formatCurrency(currentTicketAmount)
+                            + "\nNội dung: IFIXPRO " + currentTicketCode
+            );
+            binding.cardCustomerVietQr.setVisibility(View.VISIBLE);
+        } else {
+            binding.cardCustomerVietQr.setVisibility(View.GONE);
         }
     }
 
@@ -279,16 +452,21 @@ public class CustomerHomeFragment extends Fragment {
                     @Override
                     public void onSuccess(int ticketId, String ticketCode) {
                         binding.btnSubmitQrTicket.setEnabled(true);
-                        binding.btnSubmitQrTicket.setText("Tạo Phiếu & Nhận Mã QR ➔");
+                        binding.btnSubmitQrTicket.setText("Tạo Phiếu & Nhận Mã QR");
                         currentTicketId = ticketId;
                         currentTicketCode = ticketCode;
+                        if (selectedEvidencePhotoUri != null) {
+                            saveEvidencePhotoForTicket(ticketId, selectedEvidencePhotoUri);
+                        } else {
+                            displayEvidencePhoto(null);
+                        }
                         showResultView(name, phone, deviceName, faultNote, ticketCode);
                     }
 
                     @Override
                     public void onError(String message) {
                         binding.btnSubmitQrTicket.setEnabled(true);
-                        binding.btnSubmitQrTicket.setText("Tạo Phiếu & Nhận Mã QR ➔");
+                        binding.btnSubmitQrTicket.setText("Tạo Phiếu & Nhận Mã QR");
                         showError(message);
                     }
                 }
@@ -335,7 +513,7 @@ public class CustomerHomeFragment extends Fragment {
 
     private void showQuickSearchDialog() {
         com.google.android.material.textfield.TextInputLayout inputLayout = new com.google.android.material.textfield.TextInputLayout(requireContext());
-        inputLayout.setHint("Nhập mã phiếu QR (Ví dụ: FIX-261123-2344 / RP-569689)");
+        inputLayout.setHint("Nhập mã phiếu (FIX-...) hoặc Số điện thoại");
         int pad = Math.round(16 * getResources().getDisplayMetrics().density);
         inputLayout.setPadding(pad, pad, pad, 0);
 
@@ -344,11 +522,12 @@ public class CustomerHomeFragment extends Fragment {
         inputLayout.addView(edtCode);
 
         new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
-                .setTitle("🔍 Tra Cứu Hồ Sơ Phiếu QR")
-                .setMessage("Nhập mã phiếu hoặc chọn quét camera để tra cứu hồ sơ sửa chữa & in phiếu.")
+                .setTitle("Tra Cứu Hồ Sơ Phiếu QR")
+                .setMessage("Nhập mã phiếu, số điện thoại hoặc chọn quét camera để tra cứu hồ sơ sửa chữa.")
                 .setView(inputLayout)
-                .setNeutralButton("📷 Quét Camera", (d, w) -> {
-                    Intent intent = new Intent(requireContext(), vhu.edu.vn.ui.technician.QRScannerActivity.class);
+                .setNeutralButton("Quét Camera", (d, w) -> {
+                    Intent intent = new Intent(requireContext(), QRScannerActivity.class);
+                    intent.putExtra(QRScannerActivity.EXTRA_SCAN_MODE, QRScannerActivity.SCAN_MODE_CUSTOMER_LOOKUP);
                     startActivity(intent);
                 })
                 .setNegativeButton("Tạo phiếu mới", (d, w) -> resetToFormState())
@@ -361,42 +540,87 @@ public class CustomerHomeFragment extends Fragment {
                 .show();
     }
 
-    private void searchAndLoadTicketByCode(String code) {
-        repository.findTicketByCodeAndLoadDetails(code, new RepairTicketRepository.TicketDetailsCallback() {
+    private void searchAndLoadTicketByCode(String query) {
+        repository.findTicketsByCodeOrPhone(query, new RepairTicketRepository.TicketListCallback() {
             @Override
-            public void onSuccess(vhu.edu.vn.data.local.model.TicketWithDetails details) {
-                if (details == null || details.ticket == null) return;
-                currentTicketId = details.ticket.getId();
-                currentTicketCode = details.ticket.getTicketCode();
-
-                String devName = details.device != null ? details.device.getBrandModel() : "Thiết bị sửa chữa";
-                String custName = details.customer != null ? details.customer.getFullName() : "Khách hàng";
-                String custPhone = details.customer != null ? details.customer.getPhone() : "";
-                String note = details.ticket.getCustomerNote() != null ? details.ticket.getCustomerNote() : "";
-
-                showResultView(custName, custPhone, devName, note, currentTicketCode);
-
-                if (Constants.TICKET_WAITING_APPROVAL.equals(details.ticket.getStatus())) {
-                    binding.cardQuoteApprovalBox.setVisibility(View.VISIBLE);
-                    binding.tvQuoteLaborFee.setText(vhu.edu.vn.utils.UiFormatters.formatCurrency(details.ticket.getLaborFee()));
-                    binding.tvQuoteTotalCost.setText(vhu.edu.vn.utils.UiFormatters.formatCurrency(details.ticket.getTotalCost() > 0 ? details.ticket.getTotalCost() : details.ticket.getLaborFee()));
-                } else {
-                    binding.cardQuoteApprovalBox.setVisibility(View.GONE);
+            public void onSuccess(java.util.List<vhu.edu.vn.data.local.model.TicketWithDetails> tickets) {
+                if (!isAdded() || binding == null || tickets == null || tickets.isEmpty()) return;
+                if (tickets.size() == 1) {
+                    displayLoadedTicket(tickets.get(0));
+                    return;
                 }
-
-                Toast.makeText(requireContext(), "Đã tải xong hồ sơ phiếu #" + currentTicketCode, Toast.LENGTH_SHORT).show();
+                String[] labels = new String[tickets.size()];
+                for (int i = 0; i < tickets.size(); i++) {
+                    vhu.edu.vn.data.local.model.TicketWithDetails item = tickets.get(i);
+                    String code = item.ticket != null ? item.ticket.getTicketCode() : "";
+                    String device = item.device != null ? item.device.getBrandModel() : "Thiết bị";
+                    String status = item.ticket != null ? UiFormatters.statusStyle(item.ticket.getStatus()).label : "";
+                    labels[i] = "#" + code + " · " + device + " (" + status + ")";
+                }
+                new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+                        .setTitle("Chọn phiếu sửa chữa (" + tickets.size() + ")")
+                        .setItems(labels, (d, which) -> displayLoadedTicket(tickets.get(which)))
+                        .show();
             }
 
             @Override
             public void onError(String message) {
+                if (!isAdded()) return;
                 Toast.makeText(requireContext(), message, Toast.LENGTH_LONG).show();
             }
         });
     }
 
+    private void displayLoadedTicket(vhu.edu.vn.data.local.model.TicketWithDetails details) {
+        if (details == null || details.ticket == null || binding == null) return;
+        currentTicketId = details.ticket.getId();
+        currentTicketCode = details.ticket.getTicketCode();
+        currentTicketAmount = details.ticket.getTotalCost() > 0 ? details.ticket.getTotalCost() : details.ticket.getLaborFee();
+        updateCustomerVietQr();
+
+        String devName = details.device != null ? details.device.getBrandModel() : "Thiết bị sửa chữa";
+        String custName = details.customer != null ? details.customer.getFullName() : "Khách hàng";
+        String custPhone = details.customer != null ? details.customer.getPhone() : "";
+        String note = details.ticket.getCustomerNote() != null ? details.ticket.getCustomerNote() : "";
+        String imagePath = details.device != null ? details.device.getImagePath() : "";
+
+        showResultView(custName, custPhone, devName, note, currentTicketCode);
+        displayEvidencePhoto(imagePath);
+        updateWarrantyCard(details);
+
+        if (Constants.TICKET_WAITING_APPROVAL.equals(details.ticket.getStatus())) {
+            binding.cardQuoteApprovalBox.setVisibility(View.VISIBLE);
+            binding.tvQuoteLaborFee.setText(UiFormatters.formatCurrency(details.ticket.getLaborFee()));
+            binding.tvQuoteTotalCost.setText(UiFormatters.formatCurrency(details.ticket.getTotalCost() > 0 ? details.ticket.getTotalCost() : details.ticket.getLaborFee()));
+        } else {
+            binding.cardQuoteApprovalBox.setVisibility(View.GONE);
+        }
+
+        Toast.makeText(requireContext(), "Đã tải xong hồ sơ phiếu #" + currentTicketCode, Toast.LENGTH_SHORT).show();
+    }
+
+    private void updateWarrantyCard(vhu.edu.vn.data.local.model.TicketWithDetails details) {
+        if (binding == null || details == null || details.ticket == null) return;
+        String status = details.ticket.getStatus();
+        if (Constants.TICKET_DELIVERED.equals(status) || Constants.TICKET_COMPLETED.equals(status)) {
+            long startMs = details.ticket.getUpdatedAt() > 0 ? details.ticket.getUpdatedAt() : details.ticket.getCreatedAt();
+            long sixMonthsMs = 180L * 24L * 60L * 60L * 1000L;
+            long expiryMs = startMs + sixMonthsMs;
+            long daysLeft = Math.max(0L, (expiryMs - System.currentTimeMillis()) / (24L * 60L * 60L * 1000L));
+            SimpleDateFormat df = new SimpleDateFormat("dd/MM/yyyy", Locale.getDefault());
+            binding.tvWarrantyStatusBadge.setText("Đang còn bảo hành (Còn " + daysLeft + " ngày)");
+            binding.tvWarrantyDates.setText("Kích hoạt: " + df.format(new Date(startMs))
+                    + " · Hết hạn: " + df.format(new Date(expiryMs))
+                    + " (Mã QR #" + details.ticket.getTicketCode() + ")");
+        } else {
+            binding.tvWarrantyStatusBadge.setText("Thời hạn bảo hành: 06 tháng qua Mã QR");
+            binding.tvWarrantyDates.setText("Sổ bảo hành điện tử sẽ được kích hoạt tự động sau khi lễ tân xác nhận thu tiền tại quầy.");
+        }
+    }
+
     private void showError(String message) {
         binding.tvFormError.setVisibility(View.VISIBLE);
-        binding.tvFormError.setText("⚠️ " + message);
+        binding.tvFormError.setText(message);
     }
 
     private String textOf(com.google.android.material.textfield.TextInputEditText edt) {

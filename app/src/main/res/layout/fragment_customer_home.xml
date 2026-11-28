@@ -4,7 +4,7 @@
     android:id="@+id/customerHomeRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#F8FAFC">
+    android:background="@drawable/bg_zenvest_sky">
 
     <ScrollView
         android:layout_width="0dp"
@@ -21,17 +21,99 @@
             android:orientation="vertical"
             android:padding="16dp">
 
-            <!-- TOP QUICK SEARCH BAR (ALWAYS VISIBLE AT TOP) -->
+            <!-- TOP QUICK SEARCH BAR (FROSTED GLASS CARD) -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardTopQuickSearch"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="16dp"
+                app:cardBackgroundColor="#E6FFFFFF"
+                app:cardCornerRadius="24dp"
+                app:cardElevation="3dp"
+                app:strokeColor="#FFFFFF"
+                app:strokeWidth="1.5dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/plus_jakarta_sans"
+                        android:text="TRA CỨU HỒ SƠ PHIẾU QR"
+                        android:textColor="#0F172A"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <com.google.android.material.textfield.TextInputLayout
+                        style="@style/Widget.iFixPro.TextInputLayout"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:hint="Nhập mã phiếu (FIX-...) hoặc SĐT"
+                        app:boxBackgroundColor="#F8FAFC"
+                        app:endIconMode="clear_text">
+
+                        <com.google.android.material.textfield.TextInputEditText
+                            android:id="@+id/edtTopSearchCode"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:imeOptions="actionSearch"
+                            android:inputType="text"
+                            android:maxLines="1" />
+                    </com.google.android.material.textfield.TextInputLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnTopSearchGo"
+                            style="@style/Widget.Material3.Button"
+                            android:layout_width="0dp"
+                            android:layout_height="44dp"
+                            android:layout_marginEnd="4dp"
+                            android:layout_weight="1"
+                            android:backgroundTint="#658C26"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:text="Tra cứu"
+                            android:textColor="@color/white"
+                            app:cornerRadius="22dp" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnTopScanQr"
+                            style="@style/Widget.Material3.Button.OutlinedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="44dp"
+                            android:layout_marginStart="4dp"
+                            android:layout_weight="1"
+                            android:backgroundTint="#FFFFFF"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:text="Quét QR"
+                            android:textColor="#0F172A"
+                            app:cornerRadius="22dp"
+                            app:strokeColor="#E2E8F0" />
+                    </LinearLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- MY REPAIR TICKETS (LOGGED-IN CUSTOMER) -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/cardCustomerTickets"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="16dp"
+                android:visibility="gone"
                 app:cardBackgroundColor="@color/surface"
                 app:cardCornerRadius="16dp"
-                app:cardElevation="2dp"
-                app:strokeColor="#0284C7"
-                app:strokeWidth="1.5dp">
+                app:cardElevation="2dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -43,57 +125,17 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:fontFamily="@font/plus_jakarta_sans"
-                        android:text="🔍 TRA CỨU HỒ SƠ PHIẾU QR"
-                        android:textColor="#0369A1"
+                        android:text="PHIẾU SỬA CHỮA CỦA TÔI"
+                        android:textColor="#0F172A"
                         android:textSize="13sp"
                         android:textStyle="bold" />
 
-                    <LinearLayout
+                    <androidx.recyclerview.widget.RecyclerView
+                        android:id="@+id/rvCustomerTickets"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
-
-                        <com.google.android.material.textfield.TextInputLayout
-                            style="@style/Widget.iFixPro.TextInputLayout"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:hint="Nhập mã phiếu (VD: FIX-261123-2344)"
-                            app:endIconMode="clear_text">
-
-                            <com.google.android.material.textfield.TextInputEditText
-                                android:id="@+id/edtTopSearchCode"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:imeOptions="actionSearch"
-                                android:inputType="textCapCharacters"
-                                android:maxLines="1" />
-                        </com.google.android.material.textfield.TextInputLayout>
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnTopSearchGo"
-                            style="@style/Widget.Material3.Button"
-                            android:layout_width="wrap_content"
-                            android:layout_height="52dp"
-                            android:layout_marginStart="6dp"
-                            android:backgroundTint="#0284C7"
-                            android:text="Tra cứu"
-                            android:textColor="@color/white"
-                            app:cornerRadius="12dp" />
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnTopScanQr"
-                            style="@style/Widget.Material3.Button.TonalButton"
-                            android:layout_width="wrap_content"
-                            android:layout_height="52dp"
-                            android:layout_marginStart="6dp"
-                            android:backgroundTint="#E0F2FE"
-                            android:text="📷 Quét"
-                            android:textColor="#0369A1"
-                            app:cornerRadius="12dp" />
-                    </LinearLayout>
+                        android:nestedScrollingEnabled="false" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
@@ -128,7 +170,7 @@
                         android:layout_marginStart="6dp"
                         android:fontFamily="@font/plus_jakarta_sans"
                         android:text="TIẾP NHẬN CSKH QUÉT MÃ QR"
-                        android:textColor="#0369A1"
+                        android:textColor="#3F5718"
                         android:textSize="12sp"
                         android:textStyle="bold" />
                 </LinearLayout>
@@ -256,6 +298,45 @@
                                 android:minLines="3" />
                         </com.google.android.material.textfield.TextInputLayout>
 
+                        <!-- Smart Cost & ETA Estimator -->
+                        <LinearLayout
+                            android:id="@+id/cardQuickEstimate"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:background="#E9EFE0"
+                            android:orientation="vertical"
+                            android:padding="12dp"
+                            android:visibility="gone">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="@font/plus_jakarta_sans"
+                                android:text="ƯỚC TÍNH SƠ BỘ &amp; THỜI GIAN DỰ KIẾN"
+                                android:textColor="#3F5718"
+                                android:textSize="11sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tvQuickEstimateCost"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp"
+                                android:fontFamily="@font/plus_jakarta_sans"
+                                android:textColor="#0F172A"
+                                android:textSize="14sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tvQuickEstimateEta"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:textColor="#475569"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+
                         <!-- Attach Photos Row -->
                         <LinearLayout
                             android:layout_width="match_parent"
@@ -271,7 +352,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
                                 android:fontFamily="@font/be_vietnam_pro"
-                                android:text="📷 Ảnh hiện trạng (Tùy chọn)"
+                                android:text="Ảnh hiện trạng (Tùy chọn)"
                                 android:textColor="#334155"
                                 android:textSize="13sp" />
 
@@ -280,11 +361,21 @@
                                 style="@style/Widget.Material3.Button.TonalButton"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:backgroundTint="#0369A1"
+                                android:backgroundTint="#658C26"
                                 android:text="+ Chọn ảnh"
                                 android:textColor="@color/white"
                                 android:textSize="12sp" />
                         </LinearLayout>
+
+                        <ImageView
+                            android:id="@+id/imgSelectedPhotoPreview"
+                            android:layout_width="match_parent"
+                            android:layout_height="160dp"
+                            android:layout_marginTop="10dp"
+                            android:background="#F1F5F9"
+                            android:contentDescription="Ảnh hiện trạng thiết bị"
+                            android:scaleType="centerCrop"
+                            android:visibility="gone" />
 
                         <!-- Error Message Card -->
                         <TextView
@@ -302,13 +393,13 @@
                             android:layout_width="match_parent"
                             android:layout_height="54dp"
                             android:layout_marginTop="20dp"
-                            android:backgroundTint="#0284C7"
+                            android:backgroundTint="#658C26"
                             android:fontFamily="@font/plus_jakarta_sans"
-                            android:text="Tạo Phiếu &amp; Nhận Mã QR ➔"
+                            android:text="Tạo Phiếu &amp; Nhận Mã QR"
                             android:textColor="@color/white"
                             android:textSize="16sp"
                             android:textStyle="bold"
-                            app:cornerRadius="12dp" />
+                            app:cornerRadius="27dp" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
             </LinearLayout>
@@ -332,23 +423,30 @@
                         android:id="@+id/btnNewSearch"
                         style="@style/Widget.Material3.Button"
                         android:layout_width="0dp"
-                        android:layout_height="wrap_content"
+                        android:layout_height="44dp"
                         android:layout_marginEnd="6dp"
                         android:layout_weight="1"
-                        android:backgroundTint="#0284C7"
-                        android:text="🔍 Tra mã khác"
-                        android:textColor="@color/white" />
+                        android:backgroundTint="#658C26"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:text="Tra mã khác"
+                        android:textColor="@color/white"
+                        app:cornerRadius="22dp" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnPrintTicket"
                         style="@style/Widget.Material3.Button.OutlinedButton"
                         android:layout_width="0dp"
-                        android:layout_height="wrap_content"
+                        android:layout_height="44dp"
                         android:layout_marginStart="6dp"
                         android:layout_weight="1"
-                        android:strokeColor="#CBD5E1"
-                        android:text="🖨️ In phiếu"
-                        android:textColor="#334155" />
+                        android:backgroundTint="#FFFFFF"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:text="In phiếu"
+                        android:textColor="#0F172A"
+                        app:cornerRadius="22dp"
+                        app:strokeColor="#E2E8F0" />
                 </LinearLayout>
 
                 <!-- Blue Ticket Card -->
@@ -409,7 +507,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="8dp"
-                            android:text="📋 Sao chép"
+                            android:text="Sao chép"
                             android:textColor="#E0F2FE"
                             android:textSize="12sp" />
 
@@ -530,18 +628,54 @@
                     </com.google.android.material.card.MaterialCardView>
                 </LinearLayout>
 
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/cardResultEvidencePhoto"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:visibility="gone"
+                    app:cardBackgroundColor="@color/surface"
+                    app:cardCornerRadius="14dp"
+                    app:strokeColor="#E2E8F0">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="12dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="@font/plus_jakarta_sans"
+                            android:text="ẢNH HIỆN TRẠNG THIẾT BỊ"
+                            android:textColor="#0F172A"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+
+                        <ImageView
+                            android:id="@+id/imgResultEvidencePhoto"
+                            android:layout_width="match_parent"
+                            android:layout_height="180dp"
+                            android:layout_marginTop="8dp"
+                            android:background="#F1F5F9"
+                            android:contentDescription="Ảnh hiện trạng trên phiếu"
+                            android:scaleType="centerCrop" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnViewProgressNow"
                     android:layout_width="match_parent"
-                    android:layout_height="50dp"
+                    android:layout_height="52dp"
                     android:layout_marginTop="16dp"
-                    android:backgroundTint="#0284C7"
+                    android:backgroundTint="#658C26"
                     android:fontFamily="@font/plus_jakarta_sans"
-                    android:text="Xem Tiến Độ &amp; Nhật Ký ➔"
+                    android:text="Xem Tiến Độ &amp; Nhật Ký"
                     android:textColor="@color/white"
                     android:textSize="15sp"
                     android:textStyle="bold"
-                    app:cornerRadius="12dp" />
+                    app:cornerRadius="26dp" />
             </LinearLayout>
 
             <!-- SECTION 3: TRACKING & TIMELINE CONTAINER WITH 3 TABS -->
@@ -563,34 +697,49 @@
                         android:id="@+id/tabProgress"
                         style="@style/Widget.Material3.Button"
                         android:layout_width="0dp"
-                        android:layout_height="wrap_content"
+                        android:layout_height="44dp"
                         android:layout_marginEnd="4dp"
                         android:layout_weight="1"
-                        android:backgroundTint="#0284C7"
-                        android:text="🧭 Tiến độ"
-                        android:textColor="@color/white" />
+                        android:backgroundTint="#658C26"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:maxLines="1"
+                        android:paddingHorizontal="6dp"
+                        android:text="Tiến độ"
+                        android:textColor="@color/white"
+                        android:textSize="13sp" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/tabPayment"
                         style="@style/Widget.Material3.Button.OutlinedButton"
                         android:layout_width="0dp"
-                        android:layout_height="wrap_content"
+                        android:layout_height="44dp"
                         android:layout_marginHorizontal="2dp"
                         android:layout_weight="1"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:maxLines="1"
+                        android:paddingHorizontal="6dp"
                         android:strokeColor="#CBD5E1"
-                        android:text="💳 Thanh toán"
-                        android:textColor="#475569" />
+                        android:text="Thanh toán"
+                        android:textColor="#475569"
+                        android:textSize="13sp" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/tabWarranty"
                         style="@style/Widget.Material3.Button.OutlinedButton"
                         android:layout_width="0dp"
-                        android:layout_height="wrap_content"
+                        android:layout_height="44dp"
                         android:layout_marginStart="4dp"
                         android:layout_weight="1"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:maxLines="1"
+                        android:paddingHorizontal="6dp"
                         android:strokeColor="#CBD5E1"
-                        android:text="🛡️ Bảo hành"
-                        android:textColor="#475569" />
+                        android:text="Bảo hành"
+                        android:textColor="#475569"
+                        android:textSize="13sp" />
                 </LinearLayout>
 
                 <!-- TAB 1 CONTENT: PROGRESS & TIMELINE -->
@@ -785,7 +934,7 @@
                                 android:layout_height="wrap_content"
                                 android:fontFamily="@font/plus_jakarta_sans"
                                 android:text="💰 BÁO GIÁ CHI TIẾT SỬA CHỮA"
-                                android:textColor="#0369A1"
+                                android:textColor="#3F5718"
                                 android:textSize="13sp"
                                 android:textStyle="bold" />
 
@@ -867,9 +1016,9 @@
                                     android:layout_height="48dp"
                                     android:layout_marginEnd="4dp"
                                     android:layout_weight="1"
-                                    android:backgroundTint="#0284C7"
+                                    android:backgroundTint="#658C26"
                                     android:fontFamily="@font/plus_jakarta_sans"
-                                    android:text="✅ Đồng ý báo giá"
+                                    android:text="Đồng ý báo giá"
                                     android:textColor="@color/white"
                                     android:textSize="12sp"
                                     android:textStyle="bold"
@@ -884,7 +1033,7 @@
                                     android:layout_weight="1"
                                     android:fontFamily="@font/plus_jakarta_sans"
                                     android:strokeColor="#EF4444"
-                                    android:text="❌ Từ chối"
+                                    android:text="Từ chối"
                                     android:textColor="#EF4444"
                                     android:textSize="12sp"
                                     android:textStyle="bold"
@@ -912,7 +1061,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:fontFamily="@font/plus_jakarta_sans"
-                                android:text="📋 Yêu Cầu Hỗ Trợ Ban Đầu"
+                                android:text="Yêu Cầu Hỗ Trợ Ban Đầu"
                                 android:textColor="#0F172A"
                                 android:textSize="14sp"
                                 android:textStyle="bold" />
@@ -949,7 +1098,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:fontFamily="@font/plus_jakarta_sans"
-                                android:text="🛡️ Cam Kết Dịch Vụ iFixPro"
+                                android:text="Cam Kết Dịch Vụ iFixPro"
                                 android:textColor="#0F172A"
                                 android:textSize="14sp"
                                 android:textStyle="bold" />
@@ -965,7 +1114,7 @@
                                 <TextView
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
-                                    android:text="✓ Minh bạch chi phí: Báo giá trước khi sửa, miễn phí kiểm tra."
+                                    android:text="Minh bạch chi phí: Báo giá trước khi sửa, miễn phí kiểm tra."
                                     android:textColor="#065F46"
                                     android:textSize="12sp" />
 
@@ -973,7 +1122,7 @@
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="6dp"
-                                    android:text="✓ Bảo mật dữ liệu: Giữ an toàn tuyệt đối dữ liệu cá nhân."
+                                    android:text="Bảo mật dữ liệu: Giữ an toàn tuyệt đối dữ liệu cá nhân."
                                     android:textColor="#065F46"
                                     android:textSize="12sp" />
 
@@ -981,7 +1130,7 @@
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="6dp"
-                                    android:text="✓ Bảo hành điện tử: Bảo hành mã QR từ 03 - 12 tháng."
+                                    android:text="Bảo hành điện tử: Bảo hành mã QR từ 03 - 12 tháng."
                                     android:textColor="#065F46"
                                     android:textSize="12sp" />
                             </LinearLayout>
@@ -1016,7 +1165,7 @@
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="12dp"
-                                android:background="#F0F9FF"
+                                android:background="#E9EFE0"
                                 android:orientation="vertical"
                                 android:padding="12dp">
 
@@ -1025,7 +1174,7 @@
                                     android:layout_height="wrap_content"
                                     android:fontFamily="@font/plus_jakarta_sans"
                                     android:text="ĐANG CHỜ TIẾP NHẬN KIỂM TRA MÁY TÍNH / THIẾT BỊ"
-                                    android:textColor="#0369A1"
+                                    android:textColor="#3F5718"
                                     android:textSize="12sp"
                                     android:textStyle="bold" />
 
@@ -1085,7 +1234,7 @@
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="12dp"
-                                android:background="#F0F9FF"
+                                android:background="#E9EFE0"
                                 android:orientation="vertical"
                                 android:padding="14dp">
 
@@ -1094,7 +1243,7 @@
                                     android:layout_height="wrap_content"
                                     android:fontFamily="@font/plus_jakarta_sans"
                                     android:text="Quy trình thanh toán tiền mặt tại quầy:"
-                                    android:textColor="#0369A1"
+                                    android:textColor="#3F5718"
                                     android:textSize="13sp"
                                     android:textStyle="bold" />
 
@@ -1129,10 +1278,47 @@
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="8dp"
                                     android:fontFamily="@font/plus_jakarta_sans"
-                                    android:text="📍 Địa chỉ quầy: 615 Âu Cơ, P. Phú Trung, Q. Tân Phú, TP.HCM"
+                                    android:text="Địa chỉ quầy: 615 Âu Cơ, P. Phú Trung, Q. Tân Phú, TP.HCM"
                                     android:textColor="#0284C7"
                                     android:textSize="12sp"
                                     android:textStyle="bold" />
+                            </LinearLayout>
+
+                            <LinearLayout
+                                android:id="@+id/cardCustomerVietQr"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="12dp"
+                                android:background="#F8FAFC"
+                                android:gravity="center_horizontal"
+                                android:orientation="vertical"
+                                android:padding="14dp"
+                                android:visibility="gone">
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:fontFamily="@font/plus_jakarta_sans"
+                                    android:text="QUÉT MÃ VIETQR CHUYỂN KHOẢN"
+                                    android:textColor="#3F5718"
+                                    android:textSize="13sp"
+                                    android:textStyle="bold" />
+
+                                <ImageView
+                                    android:id="@+id/imgCustomerVietQr"
+                                    android:layout_width="180dp"
+                                    android:layout_height="180dp"
+                                    android:layout_marginTop="10dp"
+                                    android:contentDescription="Mã VietQR thanh toán" />
+
+                                <TextView
+                                    android:id="@+id/tvCustomerVietQrDetails"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="8dp"
+                                    android:gravity="center"
+                                    android:textColor="#334155"
+                                    android:textSize="12sp" />
                             </LinearLayout>
 
                             <com.google.android.material.button.MaterialButton
@@ -1140,9 +1326,9 @@
                                 android:layout_width="match_parent"
                                 android:layout_height="50dp"
                                 android:layout_marginTop="16dp"
-                                android:backgroundTint="#0284C7"
+                                android:backgroundTint="#658C26"
                                 android:fontFamily="@font/plus_jakarta_sans"
-                                android:text="🖨️ In Phiếu Thanh Toán / Biên Nhận"
+                                android:text="In Phiếu Thanh Toán / Biên Nhận"
                                 android:textColor="@color/white"
                                 android:textSize="14sp"
                                 android:textStyle="bold"
@@ -1178,7 +1364,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:fontFamily="@font/plus_jakarta_sans"
-                                android:text="🛡️ SỔ BẢO HÀNH ĐIỆN TỬ (e-Warranty)"
+                                android:text="SỔ BẢO HÀNH ĐIỆN TỬ (e-Warranty)"
                                 android:textColor="#0F172A"
                                 android:textSize="14sp"
                                 android:textStyle="bold" />
@@ -1192,14 +1378,16 @@
                                 android:padding="12dp">
 
                                 <TextView
+                                    android:id="@+id/tvWarrantyStatusBadge"
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
-                                    android:text="✓ Thời hạn bảo hành: 03 - 06 tháng qua Mã QR"
+                                    android:text="Thời hạn bảo hành: 06 tháng qua Mã QR"
                                     android:textColor="#065F46"
                                     android:textSize="12sp"
                                     android:textStyle="bold" />
 
                                 <TextView
+                                    android:id="@+id/tvWarrantyDates"
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="4dp"
@@ -1230,7 +1418,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:fontFamily="@font/plus_jakarta_sans"
-                                android:text="📷 Hình Ảnh Minh Chứng Lúc Tiếp Nhận (0 ảnh)"
+                                android:text="Hình Ảnh Minh Chứng Lúc Tiếp Nhận (0 ảnh)"
                                 android:textColor="#0F172A"
                                 android:textSize="14sp"
                                 android:textStyle="bold" />
@@ -1244,20 +1432,37 @@
                                 android:orientation="vertical"
                                 android:padding="20dp">
 
-                                <ImageView
-                                    android:layout_width="48dp"
-                                    android:layout_height="48dp"
-                                    android:contentDescription="@null"
-                                    android:src="@drawable/ic_device_phone"
-                                    app:tint="#94A3B8" />
-
-                                <TextView
-                                    android:layout_width="wrap_content"
+                                <LinearLayout
+                                    android:id="@+id/layoutEvidencePlaceholder"
+                                    android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
-                                    android:layout_marginTop="8dp"
-                                    android:text="Chưa có ảnh chụp minh chứng lúc tiếp nhận"
-                                    android:textColor="#64748B"
-                                    android:textSize="12sp" />
+                                    android:gravity="center"
+                                    android:orientation="vertical">
+
+                                    <ImageView
+                                        android:layout_width="48dp"
+                                        android:layout_height="48dp"
+                                        android:contentDescription="@null"
+                                        android:src="@drawable/ic_device_phone"
+                                        app:tint="#94A3B8" />
+
+                                    <TextView
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginTop="8dp"
+                                        android:text="Chưa có ảnh chụp minh chứng lúc tiếp nhận"
+                                        android:textColor="#64748B"
+                                        android:textSize="12sp" />
+                                </LinearLayout>
+
+                                <ImageView
+                                    android:id="@+id/imgEvidencePhotoPreview"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="200dp"
+                                    android:background="#F1F5F9"
+                                    android:contentDescription="Ảnh minh chứng thiết bị"
+                                    android:scaleType="centerCrop"
+                                    android:visibility="gone" />
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/btnAddEvidencePhoto"
@@ -1265,7 +1470,7 @@
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="10dp"
-                                    android:backgroundTint="#0284C7"
+                                    android:backgroundTint="#658C26"
                                     android:text="+ Chụp / Chọn ảnh minh chứng"
                                     android:textColor="@color/white"
                                     android:textSize="12sp" />
@@ -1293,7 +1498,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:fontFamily="@font/plus_jakarta_sans"
-                                android:text="⭐ ĐÁNH GIÁ CHẤT LƯỢNG DỊCH VỤ CSKH"
+                                android:text="ĐÁNH GIÁ CHẤT LƯỢNG DỊCH VỤ CSKH"
                                 android:textColor="#0F172A"
                                 android:textSize="14sp"
                                 android:textStyle="bold" />
@@ -1320,7 +1525,6 @@
                                     android:id="@+id/edtCustomerFeedback"
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
-                                    android:hint="Chia sẻ trải nghiệm của bạn về dịch vụ sửa chữa..."
                                     android:inputType="textMultiLine"
                                     android:minLines="2" />
                             </com.google.android.material.textfield.TextInputLayout>
@@ -1330,9 +1534,9 @@
                                 android:layout_width="match_parent"
                                 android:layout_height="48dp"
                                 android:layout_marginTop="12dp"
-                                android:backgroundTint="#0284C7"
+                                android:backgroundTint="#658C26"
                                 android:fontFamily="@font/plus_jakarta_sans"
-                                android:text="⭐ Gửi Đánh Giá Dịch Vụ"
+                                android:text="Gửi Đánh Giá Dịch Vụ"
                                 android:textColor="@color/white"
                                 app:cornerRadius="10dp" />
                         </LinearLayout>
@@ -1371,6 +1575,43 @@
                         android:text="Hotline: (028) 3860 4999 · Email: support@ifixpro.vn"
                         android:textColor="#94A3B8"
                         android:textSize="11sp" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnCallHotline"
+                            style="@style/Widget.Material3.Button.OutlinedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="40dp"
+                            android:layout_marginEnd="4dp"
+                            android:layout_weight="1"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:text="Gọi Hotline"
+                            android:textColor="#3F5718"
+                            android:textSize="12sp"
+                            app:cornerRadius="10dp"
+                            app:strokeColor="#BAE6FD" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnOpenMaps"
+                            style="@style/Widget.Material3.Button.OutlinedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="40dp"
+                            android:layout_marginStart="4dp"
+                            android:layout_weight="1"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:text="Chỉ đường Maps"
+                            android:textColor="#3F5718"
+                            android:textSize="12sp"
+                            app:cornerRadius="10dp"
+                            app:strokeColor="#BAE6FD" />
+                    </LinearLayout>
                 </LinearLayout>
             </LinearLayout>
 
@@ -1385,7 +1626,7 @@
         android:layout_margin="16dp"
         android:contentDescription="Gọi tổng đài"
         android:src="@drawable/ic_device_phone"
-        app:backgroundTint="#0284C7"
+        app:backgroundTint="#658C26"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:tint="@color/white" />

@@ -35,6 +35,10 @@ public interface RepairTicketDao {
     TicketWithDetails getTicketWithDetailsByCodeSync(String ticketCode);
 
     @Transaction
+    @Query("SELECT rt.* FROM repair_tickets rt INNER JOIN users u ON rt.customerId = u.id WHERE u.phone = :phone ORDER BY rt.updatedAt DESC, rt.createdAt DESC")
+    List<TicketWithDetails> getTicketsByCustomerPhoneSync(String phone);
+
+    @Transaction
     @Query("SELECT * FROM repair_tickets WHERE customerId = :customerId ORDER BY updatedAt DESC, createdAt DESC")
     LiveData<List<TicketWithDetails>> getTicketsByCustomerId(int customerId);
 

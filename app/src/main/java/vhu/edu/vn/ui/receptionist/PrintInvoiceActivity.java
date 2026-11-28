@@ -36,6 +36,7 @@ import vhu.edu.vn.utils.Constants;
 import vhu.edu.vn.utils.QRCodeUtils;
 import vhu.edu.vn.utils.SessionManager;
 import vhu.edu.vn.utils.UiFormatters;
+import vhu.edu.vn.utils.VietQRUtils;
 
 public class PrintInvoiceActivity extends AppCompatActivity {
     private ActivityPrintInvoiceBinding binding;
@@ -88,6 +89,9 @@ public class PrintInvoiceActivity extends AppCompatActivity {
         binding.btnPrintInvoice.setOnClickListener(v -> confirmAndIssueInvoice());
         binding.btnCancelTicket.setOnClickListener(v -> confirmAndCancelTicket());
         binding.btnPrintPdfDocument.setOnClickListener(v -> printInvoicePdfDocument());
+        binding.chipPayCash.setOnCheckedChangeListener((b, c) -> updateQrDisplay());
+        binding.chipPayBank.setOnCheckedChangeListener((b, c) -> updateQrDisplay());
+        binding.chipPayQr.setOnCheckedChangeListener((b, c) -> updateQrDisplay());
 
         ticketRepository.getTicketById(ticketId).observe(this, item -> {
             if (item == null || item.ticket == null) {
@@ -207,6 +211,7 @@ public class PrintInvoiceActivity extends AppCompatActivity {
             binding.tvInvoiceNotice.setText(resolveNonBillableNotice(status));
         }
 
+        updateQrDisplay();
         updateButtonsEnabled();
     }
 
@@ -318,6 +323,44 @@ public class PrintInvoiceActivity extends AppCompatActivity {
         } else {
             double finalTotal = Math.max(0.0, currentSubTotal - discount);
             binding.tvTotalCostDetail.setText("Tổng thanh toán: " + UiFormatters.formatCurrency(finalTotal));
+        }
+        updateQrDisplay();
+    }
+
+    private void updateQrDisplay() {
+        if (binding == null || currentTicket == null || currentTicket.ticket == null) return;
+        String ticketCode = currentTicket.ticket.getTicketCode();
+        boolean useVietQr = (currentTicket.invoice != null && Constants.PAYMENT_QR.equals(currentTicket.invoice.getPaymentMethod()))
+                || (currentTicket.invoice == null && binding.chipPayQr.isChecked());
+
+        if (useVietQr) {
+            double amount;
+            if (currentTicket.invoice != null) {
+                amount = currentTicket.invoice.getFinalTotal();
+            } else {
+                double discount = parseDiscountOrZero();
+                double validDiscount = (discount >= 0.0 && discount <= currentSubTotal) ? discount : 0.0;
+                amount = Math.max(0.0, currentSubTotal - validDiscount);
+            }
+            long amountVnd = Math.round(amount);
+            Bitmap vietQr = VietQRUtils.generateVietQrBitmap(amountVnd, ticketCode, 420, 420);
+            if (vietQr != null) {
+                binding.imgQrCode.setImageBitmap(vietQr);
+                binding.imgQrCode.setVisibility(View.VISIBLE);
+            }
+            binding.tvQrCaption.setText("VietQR · " + Constants.VIETQR_BANK_NAME + " · STK: " + Constants.VIETQR_ACCOUNT_NO
+                    + "\nSố tiền: " + UiFormatters.formatCurrency(amount)
+                    + " · ND: IFIXPRO " + ticketCode);
+            binding.tvQrCaption.setVisibility(View.VISIBLE);
+        } else {
+            Bitmap ticketQr = QRCodeUtils.generateQRCodeBitmap(ticketCode, 420, 420);
+            if (ticketQr != null) {
+                binding.imgQrCode.setImageBitmap(ticketQr);
+                binding.imgQrCode.setVisibility(View.VISIBLE);
+            } else {
+                binding.imgQrCode.setVisibility(View.GONE);
+            }
+            binding.tvQrCaption.setVisibility(View.GONE);
         }
     }
 

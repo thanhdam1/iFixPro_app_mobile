@@ -1,14 +1,22 @@
 package vhu.edu.vn;
 
+import android.animation.ObjectAnimator;
 import android.content.Intent;
 import android.os.Bundle;
+import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
+import android.view.animation.OvershootInterpolator;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
+import java.util.ArrayList;
+import java.util.List;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import vhu.edu.vn.data.local.entity.UserEntity;
@@ -33,7 +41,8 @@ public class MainActivity extends AppCompatActivity {
     private SessionManager sessionManager;
     private UserRepository userRepository;
     private UserEntity currentUser;
-    private int homeMenuId;
+    private final List<ImageView> navTabIcons = new ArrayList<>();
+    private int activeTabIndex = 0;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -53,11 +62,16 @@ public class MainActivity extends AppCompatActivity {
         ViewCompat.setOnApplyWindowInsetsListener(binding.mainLayout, (v, insets) -> {
             Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
             binding.appBarLayout.setPadding(systemBars.left, systemBars.top, systemBars.right, 0);
-            binding.bottomNavigation.setPadding(systemBars.left, 0, systemBars.right, systemBars.bottom);
-            if (binding.bottomNavigation.getVisibility() == View.GONE) {
+            int extraBottom = Math.round(16 * getResources().getDisplayMetrics().density);
+            ViewGroup.MarginLayoutParams lp =
+                    (ViewGroup.MarginLayoutParams) binding.bottomNavCard.getLayoutParams();
+            lp.bottomMargin = systemBars.bottom + extraBottom;
+            binding.bottomNavCard.setLayoutParams(lp);
+            if (binding.bottomNavCard.getVisibility() == View.GONE) {
                 binding.fragmentContainer.setPadding(systemBars.left, 0, systemBars.right, systemBars.bottom);
             } else {
-                binding.fragmentContainer.setPadding(systemBars.left, 0, systemBars.right, 0);
+                int navSpace = Math.round(86 * getResources().getDisplayMetrics().density) + systemBars.bottom;
+                binding.fragmentContainer.setPadding(systemBars.left, 0, systemBars.right, navSpace);
             }
             return insets;
         });
@@ -84,8 +98,8 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (binding != null && homeMenuId != 0 && binding.bottomNavigation.getVisibility() == View.VISIBLE) {
-            binding.bottomNavigation.setSelectedItemId(homeMenuId);
+        if (binding != null && binding.bottomNavCard.getVisibility() == View.VISIBLE && !navTabIcons.isEmpty()) {
+            selectNavTab(0, true);
         }
     }
 
@@ -110,58 +124,91 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void setupRoleNavigation(String role) {
-        if (Constants.ROLE_RECEPTIONIST.equals(role)) {
-            homeMenuId = R.id.nav_receptionist_home;
-            binding.bottomNavigation.inflateMenu(R.menu.menu_receptionist);
-            loadFragment(new ReceptionistHomeFragment());
-        } else if (Constants.ROLE_TECHNICIAN.equals(role)) {
-            homeMenuId = R.id.nav_tech_home;
-            binding.bottomNavigation.inflateMenu(R.menu.menu_technician);
-            loadFragment(new TechnicianHomeFragment());
-        } else if (Constants.ROLE_CUSTOMER.equals(role)) {
-            homeMenuId = 0;
-            binding.bottomNavigation.setVisibility(View.GONE);
+        navTabIcons.clear();
+        binding.navTabsContainer.removeAllViews();
+
+        if (Constants.ROLE_CUSTOMER.equals(role)) {
+            binding.bottomNavCard.setVisibility(View.GONE);
             loadFragment(new CustomerHomeFragment());
-        } else if (Constants.ROLE_MANAGER.equals(role)) {
-            homeMenuId = R.id.nav_manager_dashboard;
-            binding.bottomNavigation.inflateMenu(R.menu.menu_manager);
+            return;
+        }
+
+        binding.bottomNavCard.setVisibility(View.VISIBLE);
+        if (Constants.ROLE_MANAGER.equals(role)) {
             loadFragment(new ManagerHomeFragment());
+            addNavTab(0, R.drawable.ic_dashboard, "Tổng quan", null);
+            addNavTab(1, R.drawable.ic_inventory, "Kho linh kiện",
+                    new Intent(this, InventoryManagementActivity.class));
+            addNavTab(2, R.drawable.ic_users, "Nhân sự",
+                    new Intent(this, UserManagementActivity.class));
+        } else if (Constants.ROLE_RECEPTIONIST.equals(role)) {
+            loadFragment(new ReceptionistHomeFragment());
+            addNavTab(0, R.drawable.ic_dashboard, "Trang chủ", null);
+            addNavTab(1, R.drawable.ic_add, "Tạo phiếu",
+                    new Intent(this, CreateTicketActivity.class));
+        } else if (Constants.ROLE_TECHNICIAN.equals(role)) {
+            loadFragment(new TechnicianHomeFragment());
+            addNavTab(0, R.drawable.ic_dashboard, "Công việc", null);
+            addNavTab(1, R.drawable.ic_qr_scan, "Quét QR",
+                    new Intent(this, QRScannerActivity.class));
         } else {
             redirectExpiredSession(true);
             return;
         }
 
-        binding.bottomNavigation.setOnItemSelectedListener(item -> {
-            int id = item.getItemId();
-            Intent intent = null;
-            if (Constants.ROLE_MANAGER.equals(role)) {
-                if (id == R.id.nav_manager_inventory) {
-                    intent = new Intent(this, InventoryManagementActivity.class);
-                } else if (id == R.id.nav_manager_users) {
-                    intent = new Intent(this, UserManagementActivity.class);
-                } else {
-                    return id == R.id.nav_manager_dashboard;
-                }
-            } else if (Constants.ROLE_RECEPTIONIST.equals(role)) {
-                if (id == R.id.nav_receptionist_create) {
-                    intent = new Intent(this, CreateTicketActivity.class);
-                } else {
-                    return id == R.id.nav_receptionist_home;
-                }
-            } else if (Constants.ROLE_TECHNICIAN.equals(role)) {
-                if (id == R.id.nav_tech_scan) {
-                    intent = new Intent(this, QRScannerActivity.class);
-                } else {
-                    return id == R.id.nav_tech_home;
-                }
+        binding.bottomNavFrame.post(() -> {
+            if (binding == null || navTabIcons.isEmpty()) return;
+            int innerWidth = binding.navTabsContainer.getWidth();
+            if (innerWidth > 0) {
+                ViewGroup.LayoutParams pillLp = binding.navSlidingPill.getLayoutParams();
+                pillLp.width = innerWidth / navTabIcons.size();
+                binding.navSlidingPill.setLayoutParams(pillLp);
+                selectNavTab(activeTabIndex, false);
             }
-            if (intent != null) {
-                startActivity(intent);
-            }
-            return false;
         });
+    }
 
-        binding.bottomNavigation.setOnItemReselectedListener(item -> { });
+    private void addNavTab(int index, int iconRes, String contentDesc, Intent targetActivity) {
+        ImageView icon = new ImageView(this);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
+        icon.setLayoutParams(lp);
+        int pad = Math.round(12 * getResources().getDisplayMetrics().density);
+        icon.setPadding(pad, pad, pad, pad);
+        icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        icon.setImageResource(iconRes);
+        icon.setContentDescription(contentDesc);
+        icon.setOnClickListener(v -> {
+            selectNavTab(index, true);
+            if (targetActivity != null) {
+                v.postDelayed(() -> {
+                    if (!isFinishing()) {
+                        startActivity(targetActivity);
+                    }
+                }, 140);
+            }
+        });
+        navTabIcons.add(icon);
+        binding.navTabsContainer.addView(icon);
+    }
+
+    private void selectNavTab(int index, boolean animate) {
+        if (binding == null || navTabIcons.isEmpty() || index < 0 || index >= navTabIcons.size()) return;
+        activeTabIndex = index;
+        for (int i = 0; i < navTabIcons.size(); i++) {
+            navTabIcons.get(i).setColorFilter(i == index ? 0xFFFFFFFF : 0xFF4B5246);
+        }
+        int innerWidth = binding.navTabsContainer.getWidth();
+        if (innerWidth <= 0) return;
+        float tabWidth = (float) innerWidth / navTabIcons.size();
+        float targetX = index * tabWidth;
+        if (animate) {
+            ObjectAnimator anim = ObjectAnimator.ofFloat(binding.navSlidingPill, "translationX", targetX);
+            anim.setDuration(260);
+            anim.setInterpolator(new OvershootInterpolator(1.1f));
+            anim.start();
+        } else {
+            binding.navSlidingPill.setTranslationX(targetX);
+        }
     }
 
     private void showAccountBottomSheet() {
@@ -209,6 +256,7 @@ public class MainActivity extends AppCompatActivity {
         if (getSupportFragmentManager().findFragmentById(R.id.fragmentContainer) != null) return;
         getSupportFragmentManager()
                 .beginTransaction()
+                .setCustomAnimations(android.R.anim.fade_in, android.R.anim.fade_out)
                 .replace(R.id.fragmentContainer, fragment)
                 .commit();
     }

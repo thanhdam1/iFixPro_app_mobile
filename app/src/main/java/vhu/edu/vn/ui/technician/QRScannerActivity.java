@@ -26,11 +26,17 @@ import vhu.edu.vn.data.local.AppExecutors;
 import vhu.edu.vn.data.local.model.TicketWithDetails;
 import vhu.edu.vn.data.repository.RepairTicketRepository;
 import vhu.edu.vn.databinding.ActivityQrScannerBinding;
+import vhu.edu.vn.ui.customer.TicketTimelineActivity;
 import vhu.edu.vn.utils.SessionManager;
 
 public class QRScannerActivity extends AppCompatActivity {
+    public static final String EXTRA_SCAN_MODE = "extra_scan_mode";
+    public static final String SCAN_MODE_STAFF_DIAGNOSE = "STAFF_DIAGNOSE";
+    public static final String SCAN_MODE_CUSTOMER_LOOKUP = "CUSTOMER_LOOKUP";
+
     private ActivityQrScannerBinding binding;
     private RepairTicketRepository repository;
+    private String scanMode = SCAN_MODE_STAFF_DIAGNOSE;
     private boolean lookupPending;
     private boolean hasCameraPermission;
     private boolean permissionRequestedOnce;
@@ -59,8 +65,14 @@ public class QRScannerActivity extends AppCompatActivity {
 
         binding.toolbar.setNavigationOnClickListener(v -> finish());
 
+        String requestedMode = getIntent().getStringExtra(EXTRA_SCAN_MODE);
+        if (SCAN_MODE_CUSTOMER_LOOKUP.equals(requestedMode)) {
+            scanMode = SCAN_MODE_CUSTOMER_LOOKUP;
+        }
+
         SessionManager sessionManager = new SessionManager(this);
-        if (!sessionManager.isLoggedIn() || !sessionManager.isStaff()) {
+        if (!SCAN_MODE_CUSTOMER_LOOKUP.equals(scanMode)
+                && (!sessionManager.isLoggedIn() || !sessionManager.isStaff())) {
             finish();
             return;
         }
@@ -149,14 +161,24 @@ public class QRScannerActivity extends AppCompatActivity {
         lookupPending = true;
         binding.btnOpenManualCode.setEnabled(false);
 
+        String cleanCode = ticketCode.trim().replaceAll("^#", "");
         AppExecutors.getInstance().diskIO().execute(() -> {
-            TicketWithDetails found = repository.getTicketByCodeSync(ticketCode);
+            TicketWithDetails found = repository.getTicketByCodeSync(cleanCode);
+            if (found == null && !cleanCode.startsWith("FIX-")) {
+                found = repository.getTicketByCodeSync("FIX-" + cleanCode);
+            }
+            final TicketWithDetails finalFound = found;
             AppExecutors.getInstance().mainThread().execute(() -> {
                 lookupPending = false;
                 binding.btnOpenManualCode.setEnabled(true);
-                if (found != null && found.ticket != null) {
-                    Intent intent = new Intent(QRScannerActivity.this, DiagnoseActivity.class);
-                    intent.putExtra("ticket_id", found.ticket.getId());
+                if (finalFound != null && finalFound.ticket != null) {
+                    Intent intent;
+                    if (SCAN_MODE_CUSTOMER_LOOKUP.equals(scanMode)) {
+                        intent = new Intent(QRScannerActivity.this, TicketTimelineActivity.class);
+                    } else {
+                        intent = new Intent(QRScannerActivity.this, DiagnoseActivity.class);
+                    }
+                    intent.putExtra("ticket_id", finalFound.ticket.getId());
                     startActivity(intent);
                     finish();
                 } else {

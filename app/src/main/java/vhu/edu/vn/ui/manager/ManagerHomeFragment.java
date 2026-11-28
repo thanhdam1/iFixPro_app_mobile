@@ -14,15 +14,18 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
+import com.github.mikephil.charting.components.MarkerView;
 import com.github.mikephil.charting.components.XAxis;
-import com.github.mikephil.charting.data.BarData;
-import com.github.mikephil.charting.data.BarDataSet;
-import com.github.mikephil.charting.data.BarEntry;
+import com.github.mikephil.charting.data.Entry;
+import com.github.mikephil.charting.data.LineData;
+import com.github.mikephil.charting.data.LineDataSet;
 import com.github.mikephil.charting.data.PieData;
 import com.github.mikephil.charting.data.PieDataSet;
 import com.github.mikephil.charting.data.PieEntry;
 import com.github.mikephil.charting.formatter.IndexAxisValueFormatter;
 import com.github.mikephil.charting.formatter.ValueFormatter;
+import com.github.mikephil.charting.highlight.Highlight;
+import com.github.mikephil.charting.utils.MPPointF;
 import com.google.android.material.button.MaterialButton;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -59,7 +62,7 @@ public class ManagerHomeFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
 
-        binding.btnNavInventory.setOnClickListener(v ->
+        binding.btnHeaderRestock.setOnClickListener(v ->
                 startActivity(new Intent(requireContext(), InventoryManagementActivity.class))
         );
         binding.cardLowStockKpi.setOnClickListener(v -> {
@@ -67,9 +70,6 @@ public class ManagerHomeFragment extends Fragment {
             intent.putExtra(InventoryManagementActivity.EXTRA_LOW_STOCK_ONLY, true);
             startActivity(intent);
         });
-        binding.btnNavUsers.setOnClickListener(v ->
-                startActivity(new Intent(requireContext(), UserManagementActivity.class))
-        );
 
         binding.btnQuickRestockAll.setOnClickListener(v -> {
             Intent intent = new Intent(requireContext(), InventoryManagementActivity.class);
@@ -79,8 +79,12 @@ public class ManagerHomeFragment extends Fragment {
 
         binding.chipReportPeriod.setOnCheckedStateChangeListener((group, checkedIds) -> {
             selectedDays = binding.chipThirtyDays.isChecked() ? 30 : 7;
+            binding.tvDateRangePill.setText(selectedDays + " ngày gần nhất");
             renderBarChart();
         });
+
+        java.util.Calendar cal = java.util.Calendar.getInstance();
+        binding.tvHeroMonthBadge.setText("Tháng " + (cal.get(java.util.Calendar.MONTH) + 1));
 
         setupChartsAppearance();
 
@@ -103,8 +107,11 @@ public class ManagerHomeFragment extends Fragment {
                 binding.cardLowStockAlertBox.setVisibility(View.GONE);
             } else {
                 binding.cardLowStockAlertBox.setVisibility(View.VISIBLE);
-                for (InventoryPartEntity part : parts) {
-                    addLowStockRow(part);
+                binding.tvLowStockTitle.setText("LINH KIỆN SẮP HẾT KHO (" + lowCount + ")");
+                binding.btnQuickRestockAll.setText(lowCount > 3 ? "Xem tất cả (" + lowCount + ")" : "Nhập kho");
+                int limit = Math.min(parts.size(), 3);
+                for (int i = 0; i < limit; i++) {
+                    addLowStockRow(parts.get(i));
                 }
             }
         });
@@ -128,23 +135,28 @@ public class ManagerHomeFragment extends Fragment {
         infoBox.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         TextView tvName = new TextView(requireContext());
+        tvName.setTextAppearance(R.style.TextAppearance_iFixPro_Body);
         tvName.setText(part.getPartName());
         tvName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        tvName.setTextColor(0xFF0F172A);
-        tvName.setTypeface(null, Typeface.BOLD);
+        tvName.setTextColor(ContextCompat.getColor(requireContext(), R.color.on_surface));
+        tvName.setTypeface(tvName.getTypeface(), Typeface.BOLD);
 
         TextView tvStock = new TextView(requireContext());
-        tvStock.setText("Mã: " + part.getPartCode() + " · Tồn kho: " + part.getQuantity() + " (Ngưỡng cảnh báo: < " + part.getMinThreshold() + ")");
-        tvStock.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
-        tvStock.setTextColor(0xFFDC2626);
+        tvStock.setTextAppearance(R.style.TextAppearance_iFixPro_Label);
+        tvStock.setText("Mã: " + part.getPartCode() + " · Tồn kho: " + part.getQuantity() + " (Ngưỡng: < " + part.getMinThreshold() + ")");
+        tvStock.setTextColor(ContextCompat.getColor(requireContext(), R.color.error));
 
         infoBox.addView(tvName);
         infoBox.addView(tvStock);
 
-        MaterialButton btnRestock = new MaterialButton(requireContext(), null, com.google.android.material.R.attr.borderlessButtonStyle);
+        MaterialButton btnRestock = new MaterialButton(requireContext());
         btnRestock.setText("+ Nhập");
-        btnRestock.setTextColor(0xFF0284C7);
-        btnRestock.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        btnRestock.setTextColor(0xFFFFFFFF);
+        btnRestock.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF658C26));
+        btnRestock.setCornerRadius(dp(18));
+        btnRestock.setInsetTop(0);
+        btnRestock.setInsetBottom(0);
+        btnRestock.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         btnRestock.setOnClickListener(v -> {
             Intent intent = new Intent(requireContext(), InventoryManagementActivity.class);
             startActivity(intent);
@@ -156,27 +168,32 @@ public class ManagerHomeFragment extends Fragment {
     }
 
     private void setupChartsAppearance() {
-        int textColor = ContextCompat.getColor(requireContext(), R.color.on_surface_variant);
-        int gridColor = ContextCompat.getColor(requireContext(), R.color.outline);
+        int textColor = 0xFF787E71;
+        int gridColor = 0xFFE8EAE2;
 
-        binding.barChartRevenue.getDescription().setEnabled(false);
-        binding.barChartRevenue.getLegend().setEnabled(false);
-        binding.barChartRevenue.getAxisRight().setEnabled(false);
-        binding.barChartRevenue.setFitBars(true);
-        binding.barChartRevenue.setExtraBottomOffset(6f);
-        binding.barChartRevenue.setNoDataText(getString(R.string.no_invoice_period));
-        binding.barChartRevenue.setNoDataTextColor(textColor);
+        binding.lineChartRevenue.getDescription().setEnabled(false);
+        binding.lineChartRevenue.getLegend().setEnabled(false);
+        binding.lineChartRevenue.getAxisRight().setEnabled(false);
+        binding.lineChartRevenue.setExtraBottomOffset(6f);
+        binding.lineChartRevenue.setTouchEnabled(true);
+        binding.lineChartRevenue.setPinchZoom(false);
+        binding.lineChartRevenue.setScaleEnabled(false);
+        binding.lineChartRevenue.setNoDataText(getString(R.string.no_invoice_period));
+        binding.lineChartRevenue.setNoDataTextColor(textColor);
 
-        XAxis xAxis = binding.barChartRevenue.getXAxis();
+        XAxis xAxis = binding.lineChartRevenue.getXAxis();
         xAxis.setPosition(XAxis.XAxisPosition.BOTTOM);
         xAxis.setDrawGridLines(false);
+        xAxis.setDrawAxisLine(false);
         xAxis.setGranularity(1f);
         xAxis.setTextColor(textColor);
 
-        binding.barChartRevenue.getAxisLeft().setAxisMinimum(0f);
-        binding.barChartRevenue.getAxisLeft().setTextColor(textColor);
-        binding.barChartRevenue.getAxisLeft().setGridColor(gridColor);
-        binding.barChartRevenue.getAxisLeft().setValueFormatter(new ValueFormatter() {
+        binding.lineChartRevenue.getAxisLeft().setAxisMinimum(0f);
+        binding.lineChartRevenue.getAxisLeft().setDrawAxisLine(false);
+        binding.lineChartRevenue.getAxisLeft().setTextColor(textColor);
+        binding.lineChartRevenue.getAxisLeft().setGridColor(gridColor);
+        binding.lineChartRevenue.getAxisLeft().enableGridDashedLine(8f, 6f, 0f);
+        binding.lineChartRevenue.getAxisLeft().setValueFormatter(new ValueFormatter() {
             @Override
             public String getFormattedValue(float value) {
                 if (value >= 1_000_000f) {
@@ -190,16 +207,15 @@ public class ManagerHomeFragment extends Fragment {
         });
 
         binding.pieChartStatus.getDescription().setEnabled(false);
+        binding.pieChartStatus.getLegend().setEnabled(false);
         binding.pieChartStatus.setUsePercentValues(false);
         binding.pieChartStatus.setDrawEntryLabels(false);
-        binding.pieChartStatus.setHoleRadius(56f);
-        binding.pieChartStatus.setTransparentCircleRadius(62f);
-        binding.pieChartStatus.setHoleColor(ContextCompat.getColor(requireContext(), R.color.surface));
-        binding.pieChartStatus.setCenterTextColor(ContextCompat.getColor(requireContext(), R.color.on_surface));
-        binding.pieChartStatus.setCenterTextSize(13f);
-        binding.pieChartStatus.getLegend().setTextColor(textColor);
-        binding.pieChartStatus.getLegend().setWordWrapEnabled(true);
-        binding.pieChartStatus.setNoDataText("Chưa có phiếu sửa chữa.");
+        binding.pieChartStatus.setHoleRadius(68f);
+        binding.pieChartStatus.setTransparentCircleRadius(72f);
+        binding.pieChartStatus.setHoleColor(0xFFFFFFFF);
+        binding.pieChartStatus.setCenterTextColor(0xFF181A17);
+        binding.pieChartStatus.setCenterTextSize(14f);
+        binding.pieChartStatus.setNoDataText("Chưa có phiếu");
         binding.pieChartStatus.setNoDataTextColor(textColor);
     }
 
@@ -220,6 +236,8 @@ public class ManagerHomeFragment extends Fragment {
         binding.tvTotalPartCostValue.setText("-" + UiFormatters.formatCurrency(estimatedPartCost));
         binding.tvEstimatedProfitValue.setText(UiFormatters.formatCurrency(estimatedNetProfit));
         binding.tvInvoiceCountAllTime.setText(allInvoices.size() + " hóa đơn đã thanh toán thành công");
+        int marginPct = allTimeSum > 0.0 ? (int) Math.round((estimatedNetProfit / allTimeSum) * 100.0) : 0;
+        binding.tvHeroMargin.setText("Biên LN " + marginPct + "%");
     }
 
     private void renderBarChart() {
@@ -240,30 +258,83 @@ public class ManagerHomeFragment extends Fragment {
         ));
 
         if (totals.invoiceCount() == 0) {
-            binding.barChartRevenue.clear();
-            binding.barChartRevenue.invalidate();
+            binding.lineChartRevenue.clear();
+            binding.lineChartRevenue.invalidate();
             return;
         }
 
-        List<BarEntry> entries = new ArrayList<>();
+        List<Entry> entries = new ArrayList<>();
         List<String> labels = new ArrayList<>();
+        List<Long> dayStarts = new ArrayList<>();
         for (int i = 0; i < totals.size(); i++) {
-            entries.add(new BarEntry(i, (float) totals.value(i)));
+            entries.add(new Entry(i, (float) totals.value(i)));
             labels.add(UiFormatters.formatShortDate(totals.dayStart(i)));
+            dayStarts.add(totals.dayStart(i));
         }
 
-        BarDataSet dataSet = new BarDataSet(entries, getString(R.string.invoice_value));
-        dataSet.setColor(ContextCompat.getColor(requireContext(), R.color.primary));
+        LineDataSet dataSet = new LineDataSet(entries, getString(R.string.invoice_value));
+        dataSet.setMode(LineDataSet.Mode.CUBIC_BEZIER);
+        dataSet.setCubicIntensity(0.2f);
+        dataSet.setColor(0xFF658C26);
+        dataSet.setLineWidth(2.4f);
+        dataSet.setDrawCircles(true);
+        dataSet.setCircleColor(0xFF658C26);
+        dataSet.setCircleHoleColor(0xFFFFFFFF);
+        dataSet.setDrawCircleHole(true);
+        dataSet.setCircleRadius(4.2f);
+        dataSet.setCircleHoleRadius(2.2f);
         dataSet.setDrawValues(false);
+        dataSet.setHighLightColor(0xFF658C26);
+        dataSet.enableDashedHighlightLine(8f, 6f, 0f);
+        dataSet.setDrawFilled(true);
+        android.graphics.drawable.GradientDrawable fillDrawable = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0x38658C26, 0x05658C26}
+        );
+        dataSet.setFillDrawable(fillDrawable);
 
-        BarData barData = new BarData(dataSet);
-        barData.setBarWidth(selectedDays <= 7 ? 0.55f : 0.65f);
+        LineData lineData = new LineData(dataSet);
+        binding.lineChartRevenue.getXAxis().setValueFormatter(new IndexAxisValueFormatter(labels));
+        binding.lineChartRevenue.getXAxis().setLabelCount(selectedDays <= 7 ? 7 : 6);
+        binding.lineChartRevenue.setMarker(new RevenueMarkerView(requireContext(), dayStarts));
+        binding.lineChartRevenue.setData(lineData);
+        binding.lineChartRevenue.animateX(350);
+        binding.lineChartRevenue.invalidate();
+    }
 
-        binding.barChartRevenue.getXAxis().setValueFormatter(new IndexAxisValueFormatter(labels));
-        binding.barChartRevenue.getXAxis().setLabelCount(selectedDays <= 7 ? 7 : 6);
-        binding.barChartRevenue.setData(barData);
-        binding.barChartRevenue.animateY(350);
-        binding.barChartRevenue.invalidate();
+    private static final class RevenueMarkerView extends MarkerView {
+        private final TextView tvDate;
+        private final TextView tvRevenue;
+        private final TextView tvProfit;
+        private final List<Long> dayStarts;
+        private final java.text.SimpleDateFormat df =
+                new java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale.getDefault());
+
+        RevenueMarkerView(android.content.Context context, List<Long> dayStarts) {
+            super(context, R.layout.view_revenue_marker);
+            this.dayStarts = dayStarts;
+            tvDate = findViewById(R.id.tvMarkerDate);
+            tvRevenue = findViewById(R.id.tvMarkerRevenue);
+            tvProfit = findViewById(R.id.tvMarkerProfit);
+        }
+
+        @Override
+        public void refreshContent(Entry e, Highlight highlight) {
+            int idx = Math.round(e.getX());
+            if (idx >= 0 && idx < dayStarts.size()) {
+                tvDate.setText(df.format(new java.util.Date(dayStarts.get(idx))));
+            }
+            double rev = e.getY();
+            double profit = rev * 0.60;
+            tvRevenue.setText("Doanh thu: " + UiFormatters.formatCurrency(rev));
+            tvProfit.setText("Lợi nhuận: " + UiFormatters.formatCurrency(profit));
+            super.refreshContent(e, highlight);
+        }
+
+        @Override
+        public MPPointF getOffset() {
+            return new MPPointF(-(getWidth() / 2f), -getHeight() - 12f);
+        }
     }
 
     private void renderOperationsAndPie(List<TicketWithDetails> tickets) {
@@ -301,15 +372,19 @@ public class ManagerHomeFragment extends Fragment {
         }
 
         binding.tvMgrKpiTotalActive.setText(String.valueOf(active));
-        binding.tvMgrKpiTotalLabel.setText("Đang xử lý / " + total + " phiếu");
+        binding.tvMgrKpiTotalLabel.setText("/ " + total + " phiếu");
+        String pctText = total > 0
+                ? String.format(java.util.Locale.ROOT, "%.1f%% tổng phiếu", (active * 100.0) / total)
+                : "0% tổng phiếu";
+        binding.tvMgrKpiTotalPct.setText(pctText);
         binding.tvMgrKpiWaiting.setText(String.valueOf(waiting));
         binding.tvMgrKpiReady.setText(String.valueOf(ready));
         binding.tvOperationsSummary.setText(getString(R.string.operations_summary, total, active, waiting, ready));
 
+        binding.containerPieLegend.removeAllViews();
         if (total == 0) {
             binding.pieChartStatus.clear();
             binding.pieChartStatus.invalidate();
-            binding.tvStatusTextBreakdown.setText("Chưa có phiếu sửa chữa để thống kê.");
             return;
         }
 
@@ -317,45 +392,73 @@ public class ManagerHomeFragment extends Fragment {
         List<Integer> colors = new ArrayList<>();
         StringBuilder breakdown = new StringBuilder();
 
-        addPieSlice(entries, colors, breakdown, "Tiếp nhận & chẩn đoán", receivedOrDiag, R.color.status_received);
-        addPieSlice(entries, colors, breakdown, "Chờ duyệt báo giá", waiting, R.color.status_waiting);
-        addPieSlice(entries, colors, breakdown, "Đã duyệt & đang sửa", approvedOrRepairing, R.color.status_repairing);
-        addPieSlice(entries, colors, breakdown, "Sửa xong · Chờ giao", ready, R.color.status_completed);
-        addPieSlice(entries, colors, breakdown, "Đã bàn giao", delivered, R.color.status_delivered);
-        addPieSlice(entries, colors, breakdown, "Từ chối / Đã hủy", closedNegative, R.color.status_rejected);
+        addPieSliceHex(entries, colors, breakdown, "Tiếp nhận & chẩn đoán", receivedOrDiag, 0xFF658C26);
+        addPieSliceHex(entries, colors, breakdown, "Chờ duyệt báo giá", waiting, 0xFFC88A1E);
+        addPieSliceHex(entries, colors, breakdown, "Đã duyệt & đang sửa", approvedOrRepairing, 0xFF4D7C8A);
+        addPieSliceHex(entries, colors, breakdown, "Sửa xong · Chờ giao", ready, 0xFF0F8B6D);
+        addPieSliceHex(entries, colors, breakdown, "Đã bàn giao", delivered, 0xFF374151);
+        addPieSliceHex(entries, colors, breakdown, "Từ chối / Đã hủy", closedNegative, 0xFFC2412D);
 
         PieDataSet dataSet = new PieDataSet(entries, "");
         dataSet.setColors(colors);
-        dataSet.setSliceSpace(2f);
-        dataSet.setValueTextColor(ContextCompat.getColor(requireContext(), R.color.white));
-        dataSet.setValueTextSize(11f);
-        dataSet.setValueFormatter(new ValueFormatter() {
-            @Override
-            public String getFormattedValue(float value) {
-                return String.valueOf(Math.round(value));
-            }
-        });
+        dataSet.setSliceSpace(3f);
+        dataSet.setDrawValues(false);
 
-        binding.pieChartStatus.setCenterText(getString(R.string.ticket_total, total));
+        binding.pieChartStatus.setCenterText(total + "\nTổng phiếu");
         binding.pieChartStatus.setData(new PieData(dataSet));
         binding.pieChartStatus.animateY(350);
         binding.pieChartStatus.invalidate();
-        binding.tvStatusTextBreakdown.setText(breakdown.toString().trim());
     }
 
-    private void addPieSlice(
+    private void addPieSliceHex(
             List<PieEntry> entries,
             List<Integer> colors,
             StringBuilder breakdown,
             String label,
             int count,
-            int colorRes
+            int colorHex
     ) {
         if (count <= 0) return;
         entries.add(new PieEntry(count, label));
-        colors.add(ContextCompat.getColor(requireContext(), colorRes));
-        if (breakdown.length() > 0) breakdown.append("\n");
-        breakdown.append("• ").append(label).append(": ").append(count).append(" phiếu");
+        colors.add(colorHex);
+
+        LinearLayout row = new LinearLayout(requireContext());
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        lp.bottomMargin = dp(8);
+        row.setLayoutParams(lp);
+
+        View dot = new View(requireContext());
+        LinearLayout.LayoutParams dotLp = new LinearLayout.LayoutParams(dp(8), dp(8));
+        dotLp.setMarginEnd(dp(8));
+        dot.setLayoutParams(dotLp);
+        android.graphics.drawable.GradientDrawable dotBg = new android.graphics.drawable.GradientDrawable();
+        dotBg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        dotBg.setColor(colorHex);
+        dot.setBackground(dotBg);
+
+        TextView tvLabel = new TextView(requireContext());
+        tvLabel.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        tvLabel.setText(label);
+        tvLabel.setTextColor(0xFF4B5246);
+        tvLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        tvLabel.setMaxLines(1);
+        tvLabel.setEllipsize(android.text.TextUtils.TruncateAt.END);
+
+        TextView tvCount = new TextView(requireContext());
+        tvCount.setText(String.valueOf(count));
+        tvCount.setTextColor(0xFF181A17);
+        tvCount.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        tvCount.setTypeface(null, Typeface.BOLD);
+
+        row.addView(dot);
+        row.addView(tvLabel);
+        row.addView(tvCount);
+        binding.containerPieLegend.addView(row);
     }
 
     private int dp(int dp) {

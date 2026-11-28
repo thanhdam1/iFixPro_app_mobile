@@ -31,6 +31,7 @@ import vhu.edu.vn.data.local.model.TicketWithDetails;
 import vhu.edu.vn.data.repository.InventoryRepository;
 import vhu.edu.vn.data.repository.RepairTicketRepository;
 import vhu.edu.vn.databinding.ActivityDiagnoseBinding;
+import vhu.edu.vn.utils.AiDiagnosisHelper;
 import vhu.edu.vn.utils.Constants;
 import vhu.edu.vn.utils.SessionManager;
 import vhu.edu.vn.utils.UiFormatters;
@@ -153,9 +154,73 @@ public class DiagnoseActivity extends AppCompatActivity {
             }
         });
 
+        binding.btnAiSuggest.setOnClickListener(v -> requestAiSuggestion());
         binding.btnAddPart.setOnClickListener(v -> addSelectedPartToQuote());
         binding.btnSubmitDiagnosis.setOnClickListener(v -> submitDiagnosis());
         binding.btnWorkflowTransition.setOnClickListener(v -> performWorkflowTransition());
+    }
+
+    private void requestAiSuggestion() {
+        if (currentTicket == null || currentTicket.ticket == null || !quoteEditable) return;
+        binding.btnAiSuggest.setEnabled(false);
+        binding.btnAiSuggest.setText("Đang phân tích gợi ý...");
+
+        String devType = currentTicket.device != null ? currentTicket.device.getDeviceType() : Constants.DEVICE_TYPE_PHONE;
+        String brandModel = currentTicket.device != null ? currentTicket.device.getBrandModel() : "";
+        String custNote = currentTicket.ticket.getCustomerNote();
+
+        AiDiagnosisHelper.suggestDiagnosis(devType, brandModel, custNote, inventoryParts, result -> {
+            if (isFinishing() || isDestroyed()) return;
+            binding.btnAiSuggest.setEnabled(true);
+            binding.btnAiSuggest.setText("AI Gợi ý chẩn đoán & báo giá");
+
+            StringBuilder msg = new StringBuilder();
+            msg.append("Nguồn: ").append(result.sourceLabel).append("\n\n");
+            msg.append("Chẩn đoán đề xuất:\n").append(result.diagnosisNote).append("\n\n");
+            msg.append("Tiền công đề xuất: ").append(UiFormatters.formatCurrency(result.suggestedLaborFee)).append("\n");
+            if (!result.suggestedParts.isEmpty()) {
+                msg.append("Linh kiện phù hợp trong kho:\n");
+                for (InventoryPartEntity part : result.suggestedParts) {
+                    msg.append("• ").append(part.getPartName())
+                            .append(" (").append(UiFormatters.formatCurrency(part.getSellingPrice())).append(")\n");
+                }
+            } else {
+                msg.append("Linh kiện đề xuất: Chưa cần thay linh kiện / kiểm tra thêm");
+            }
+
+            new MaterialAlertDialogBuilder(this)
+                    .setTitle("Gợi ý chẩn đoán & báo giá")
+                    .setMessage(msg.toString())
+                    .setNegativeButton(R.string.action_close, null)
+                    .setPositiveButton("Áp dụng gợi ý", (d, w) -> applyAiSuggestion(result))
+                    .show();
+        });
+    }
+
+    private void applyAiSuggestion(AiDiagnosisHelper.SuggestionResult result) {
+        if (!quoteEditable) return;
+        binding.edtTechnicianNote.setText(result.diagnosisNote);
+        binding.edtLaborFee.setText(String.valueOf((long) result.suggestedLaborFee));
+
+        for (InventoryPartEntity suggested : result.suggestedParts) {
+            boolean alreadyAdded = false;
+            for (SelectedPartLine line : selectedParts) {
+                if (line.partId == suggested.getId()) {
+                    alreadyAdded = true;
+                    break;
+                }
+            }
+            if (!alreadyAdded && suggested.getQuantity() > 0) {
+                selectedParts.add(new SelectedPartLine(
+                        suggested.getId(),
+                        suggested.getPartName(),
+                        suggested.getSellingPrice(),
+                        1
+                ));
+            }
+        }
+        renderSelectedParts();
+        Snackbar.make(binding.diagnoseLayout, "Đã áp dụng gợi ý vào biểu mẫu báo giá.", Snackbar.LENGTH_SHORT).show();
     }
 
     private void setupPartDropdown() {
@@ -253,6 +318,23 @@ public class DiagnoseActivity extends AppCompatActivity {
         String fault = item.ticket.getCustomerNote();
         binding.tvCustomerFault.setText("Lỗi khách phản ánh: " + (fault != null && !fault.trim().isEmpty() ? fault.trim() : "Chưa ghi nhận"));
 
+        String imagePath = item.device != null ? item.device.getImagePath() : "";
+        if (imagePath != null && !imagePath.trim().isEmpty()) {
+            try {
+                java.io.File file = new java.io.File(imagePath.trim());
+                android.net.Uri uri = file.exists() ? android.net.Uri.fromFile(file) : android.net.Uri.parse(imagePath.trim());
+                binding.imgDamageMapPreview.setImageURI(uri);
+                binding.tvDamageMapLabel.setVisibility(View.VISIBLE);
+                binding.imgDamageMapPreview.setVisibility(View.VISIBLE);
+            } catch (Exception e) {
+                binding.tvDamageMapLabel.setVisibility(View.GONE);
+                binding.imgDamageMapPreview.setVisibility(View.GONE);
+            }
+        } else {
+            binding.tvDamageMapLabel.setVisibility(View.GONE);
+            binding.imgDamageMapPreview.setVisibility(View.GONE);
+        }
+
         // Workflow button
         if (Constants.TICKET_RECEIVED.equals(status)) {
             binding.btnWorkflowTransition.setVisibility(View.VISIBLE);
@@ -272,6 +354,7 @@ public class DiagnoseActivity extends AppCompatActivity {
                 || Constants.TICKET_DIAGNOSING.equals(status)
                 || Constants.TICKET_WAITING_APPROVAL.equals(status);
 
+        binding.btnAiSuggest.setVisibility(quoteEditable ? View.VISIBLE : View.GONE);
         binding.layoutPartPicker.setVisibility(quoteEditable ? View.VISIBLE : View.GONE);
         binding.btnSubmitDiagnosis.setVisibility(quoteEditable ? View.VISIBLE : View.GONE);
         binding.edtTechnicianNote.setEnabled(quoteEditable);

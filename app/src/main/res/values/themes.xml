@@ -175,13 +175,16 @@
     </style>
 
     <style name="Widget.iFixPro.Toolbar" parent="Widget.Material3.Toolbar">
-        <item name="android:background">@color/surface</item>
+        <item name="android:background">#F7F8F3</item>
         <item name="titleTextColor">@color/on_surface</item>
         <item name="subtitleTextColor">@color/on_surface_variant</item>
         <item name="navigationIconTint">@color/on_surface</item>
     </style>
 
     <style name="Widget.iFixPro.ActiveIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
-        <item name="android:color">@color/primary_container</item>
+        <item name="android:color">#658C26</item>
+        <item name="android:width">64dp</item>
+        <item name="android:height">42dp</item>
+        <item name="shapeAppearance">@style/ShapeAppearance.Material3.Corner.Full</item>
     </style>
 </resources>

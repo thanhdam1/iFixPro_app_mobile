@@ -30,6 +30,7 @@ public class CreateTicketActivity extends AppCompatActivity {
     private SessionManager sessionManager;
     private IntakeSubmission submission;
     private int step;
+    private String pendingDamageMapPath;
     private static final int LAST_STEP = 3;
     private static final int[] TITLES = {
             R.string.intake_device_title, R.string.intake_issue_title,
@@ -62,6 +63,8 @@ public class CreateTicketActivity extends AppCompatActivity {
         submission = new ViewModelProvider(this).get(IntakeSubmission.class);
         step = savedInstanceState == null ? 0 : savedInstanceState.getInt("intakeStep", 0);
         showStep();
+        binding.btnUndoScratch.setOnClickListener(v -> binding.scratchMapView.undo());
+        binding.btnClearScratch.setOnClickListener(v -> binding.scratchMapView.clear());
         binding.btnSubmitTicket.setOnClickListener(v -> advance());
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() {
@@ -73,7 +76,17 @@ public class CreateTicketActivity extends AppCompatActivity {
                 }
             }
         });
-        submission.createdCode.observe(this, code -> showCreatedTicketDialog(submission.ticketId, code));
+        submission.createdCode.observe(this, code -> {
+            if (pendingDamageMapPath != null && submission.ticketId > 0) {
+                String path = pendingDamageMapPath;
+                pendingDamageMapPath = null;
+                repository.updateDeviceEvidencePhotos(submission.ticketId, path, new RepairTicketRepository.ActionCallback() {
+                    @Override public void onSuccess() { }
+                    @Override public void onError(String message) { }
+                });
+            }
+            showCreatedTicketDialog(submission.ticketId, code);
+        });
         submission.error.observe(this, message -> {
             if (message == null) return;
             showStep();
@@ -100,6 +113,9 @@ public class CreateTicketActivity extends AppCompatActivity {
         }
         binding.stepTitle.setText(TITLES[step]);
         binding.stepHint.setText(HINTS[step]);
+        if (step == 1) {
+            binding.scratchMapView.setDeviceType(resolveDeviceType());
+        }
         binding.cardCreateError.setVisibility(View.GONE);
         binding.btnSubmitTicket.setEnabled(!submission.pending && submission.createdCode.getValue() == null);
         binding.btnSubmitTicket.setText(submission.pending ? R.string.saving_data
@@ -176,6 +192,11 @@ public class CreateTicketActivity extends AppCompatActivity {
         if (!visit.isEmpty()) customerNote += "\n" + getString(R.string.intake_note_visit) + ": " + visit;
         if (!email.isEmpty()) customerNote += "\n" + getString(R.string.intake_note_email) + ": " + email;
         String deviceType = resolveDeviceType();
+        if (binding.scratchMapView.hasMarkings()) {
+            pendingDamageMapPath = binding.scratchMapView.exportToPngFile(this, imei);
+        } else {
+            pendingDamageMapPath = null;
+        }
         submission.error.setValue(null);
         submission.pending = true;
         showStep();

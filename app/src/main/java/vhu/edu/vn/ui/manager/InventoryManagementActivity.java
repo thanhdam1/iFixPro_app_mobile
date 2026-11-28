@@ -231,14 +231,11 @@ public class InventoryManagementActivity extends AppCompatActivity {
             );
             repository.insertPart(newPart, callback);
         } else {
-            existingPart.setPartCode(code);
-            existingPart.setPartName(name);
-            existingPart.setCategory(category);
-            existingPart.setQuantity(qty);
-            existingPart.setMinThreshold(threshold);
-            existingPart.setImportPrice(importPrice);
-            existingPart.setSellingPrice(sellingPrice);
-            repository.updatePart(existingPart, callback);
+            InventoryPartEntity updatedPart = new InventoryPartEntity(
+                    code, name, category, qty, importPrice, sellingPrice, threshold
+            );
+            updatedPart.setId(existingPart.getId());
+            repository.updatePart(updatedPart, callback);
         }
     }
 

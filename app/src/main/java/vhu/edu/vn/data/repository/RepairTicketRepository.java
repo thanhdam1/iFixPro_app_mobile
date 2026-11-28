@@ -3,6 +3,8 @@ package vhu.edu.vn.data.repository;
 import android.content.Context;
 import android.database.sqlite.SQLiteConstraintException;
 import androidx.lifecycle.LiveData;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
@@ -10,6 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import vhu.edu.vn.data.local.AppDatabase;
 import vhu.edu.vn.data.local.AppExecutors;
@@ -47,6 +50,11 @@ public class RepairTicketRepository {
 
     public interface TicketDetailsCallback {
         void onSuccess(TicketWithDetails ticketWithDetails);
+        void onError(String message);
+    }
+
+    public interface TicketListCallback {
+        void onSuccess(List<TicketWithDetails> tickets);
         void onError(String message);
     }
 
@@ -111,6 +119,42 @@ public class RepairTicketRepository {
         });
     }
 
+    public void findTicketsByCodeOrPhone(String query, TicketListCallback callback) {
+        executors.diskIO().execute(() -> {
+            try {
+                if (query == null || query.trim().isEmpty()) {
+                    throw new BusinessException("Vui lòng nhập mã phiếu QR hoặc số điện thoại.");
+                }
+                String raw = query.trim();
+                String cleanCode = raw.replaceAll("^#", "").toUpperCase(Locale.ROOT);
+                TicketWithDetails byCode = ticketDao.getTicketWithDetailsByCodeSync(cleanCode);
+                if (byCode == null && !cleanCode.startsWith("FIX-")) {
+                    byCode = ticketDao.getTicketWithDetailsByCodeSync("FIX-" + cleanCode);
+                }
+                if (byCode != null && byCode.ticket != null) {
+                    List<TicketWithDetails> single = new ArrayList<>();
+                    single.add(byCode);
+                    executors.mainThread().execute(() -> callback.onSuccess(single));
+                    return;
+                }
+
+                String cleanPhone = raw.replaceAll("[\\s\\-.]", "");
+                List<TicketWithDetails> byPhone = ticketDao.getTicketsByCustomerPhoneSync(cleanPhone);
+                if ((byPhone == null || byPhone.isEmpty()) && !cleanPhone.equals(raw)) {
+                    byPhone = ticketDao.getTicketsByCustomerPhoneSync(raw);
+                }
+                if (byPhone == null || byPhone.isEmpty()) {
+                    throw new BusinessException("Không tìm thấy hồ sơ với mã phiếu hoặc SĐT [" + raw + "].");
+                }
+                final List<TicketWithDetails> finalList = byPhone;
+                executors.mainThread().execute(() -> callback.onSuccess(finalList));
+            } catch (Exception e) {
+                String msg = toFriendlyMessage(e, "Không thể tra cứu hồ sơ");
+                executors.mainThread().execute(() -> callback.onError(msg));
+            }
+        });
+    }
+
     /** Atomic intake: finds/creates customer, validates/reuses device by IMEI, creates ticket. */
     public void createTicketIntake(
             String customerName,
@@ -160,7 +204,7 @@ public class RepairTicketRepository {
                         String suffix = String.format(Locale.ROOT, "%04d", ThreadLocalRandom.current().nextInt(10000));
                         String username = "cust_" + cleanPhone.replaceAll("[^0-9]", "") + "_" + suffix;
                         String finalName = cleanName.isEmpty() ? ("Khách hàng " + cleanPhone) : cleanName;
-                        UserEntity newCustomer = new UserEntity(username, "123456", finalName, cleanPhone, Constants.ROLE_CUSTOMER, now);
+                        UserEntity newCustomer = new UserEntity(username, generateRandomPasswordHash(), finalName, cleanPhone, Constants.ROLE_CUSTOMER, now);
                         customerId = (int) userDao.insertUser(newCustomer);
                     }
 
@@ -479,6 +523,21 @@ public class RepairTicketRepository {
                 executors.mainThread().execute(() -> callback.onError(msg));
             }
         });
+    }
+
+    private String generateRandomPasswordHash() {
+        String raw = UUID.randomUUID().toString();
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hash = digest.digest(raw.getBytes(StandardCharsets.UTF_8));
+            StringBuilder hex = new StringBuilder(hash.length * 2);
+            for (byte b : hash) {
+                hex.append(String.format(Locale.ROOT, "%02x", b));
+            }
+            return hex.toString();
+        } catch (Exception e) {
+            return raw;
+        }
     }
 
     private String toFriendlyMessage(Exception e, String fallback) {

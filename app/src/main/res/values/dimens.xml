@@ -10,9 +10,9 @@
     <dimen name="space_2xl">32dp</dimen>
 
     <!-- Corner Radii -->
-    <dimen name="radius_badge">8dp</dimen>
-    <dimen name="radius_control">12dp</dimen>
-    <dimen name="radius_card">16dp</dimen>
+    <dimen name="radius_badge">10dp</dimen>
+    <dimen name="radius_control">22dp</dimen>
+    <dimen name="radius_card">22dp</dimen>
     <dimen name="radius_hero">24dp</dimen>
 
     <!-- Touch Targets & Strokes -->

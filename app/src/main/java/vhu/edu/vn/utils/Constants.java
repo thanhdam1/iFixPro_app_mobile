@@ -38,4 +38,10 @@ public class Constants {
     public static final String PAYMENT_CASH = "CASH";
     public static final String PAYMENT_BANK_TRANSFER = "BANK_TRANSFER";
     public static final String PAYMENT_QR = "QR_PAY";
+
+    // VietQR Demo Store Account (NAPAS 247)
+    public static final String VIETQR_BANK_BIN = "970422"; // MB Bank
+    public static final String VIETQR_BANK_NAME = "MB Bank";
+    public static final String VIETQR_ACCOUNT_NO = "0352052436";
+    public static final String VIETQR_ACCOUNT_NAME = "IFIXPRO REPAIR CENTER";
 }
